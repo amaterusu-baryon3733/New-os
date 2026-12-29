@@ -1,0 +1,2984 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Dark OS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --accent: #10b981;
+      --surface: #121418;
+      --surface-2: #171a20;
+      --border: rgba(255, 255, 255, 0.1);
+    }
+    * { font-family: "IBM Plex Sans Arabic", system-ui, -apple-system, sans-serif; box-sizing: border-box; }
+    .mono { font-family: "JetBrains Mono", ui-monospace, monospace; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #09090b; color: #f4f4f5; user-select: none; }
+
+    .wall-default { background: radial-gradient(circle at 22% 18%, #161a22 0%, #0b0d11 52%, #050507 100%); }
+    .wall-grid { background-color: #09090b; background-image: linear-gradient(rgba(255,255,255,0.032) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.032) 1px, transparent 1px); background-size: 32px 32px; }
+    .wall-slate { background: linear-gradient(160deg, #0e131b 0%, #090b0f 65%, #040406 100%); }
+    .wall-forest { background: radial-gradient(circle at 82% 12%, #0a2019 0%, #090b0d 55%, #040405 100%); }
+    .wall-carbon { background: repeating-linear-gradient(45deg, #09090b, #09090b 10px, #0d0f13 10px, #0d0f13 20px); }
+
+    .os-win {
+      position: absolute;
+      background: var(--surface);
+      border: 1px solid rgba(255,255,255,0.11);
+      border-radius: 12px;
+      box-shadow: 0 26px 68px rgba(0,0,0,0.68);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      min-width: 280px;
+      min-height: 210px;
+      transition: border-color 0.12s ease;
+    }
+    .os-win.focused { border-color: rgba(255,255,255,0.24); box-shadow: 0 30px 76px rgba(0,0,0,0.78); }
+    .os-win.maximized { inset: 0 0 48px 0 !important; width: 100% !important; height: calc(100% - 48px) !important; border-radius: 0 !important; border-left: none; border-right: none; border-top: none; }
+    .os-win-body { flex: 1; overflow: auto; user-select: text; background: #0c0e11; position: relative; }
+    .win-resize {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      width: 14px;
+      height: 14px;
+      cursor: nesw-resize;
+      z-index: 20;
+    }
+    .win-resize::after {
+      content: "";
+      position: absolute;
+      left: 4px;
+      bottom: 4px;
+      width: 6px;
+      height: 6px;
+      border-left: 1.5px solid rgba(255,255,255,0.22);
+      border-bottom: 1.5px solid rgba(255,255,255,0.22);
+    }
+    .os-win.maximized .win-resize { display: none; }
+
+    .desk-icon { transition: background .12s ease, transform .1s ease; }
+    .desk-icon:hover { background: rgba(255,255,255,0.07); }
+    .desk-icon:active { transform: scale(0.95); }
+
+    .taskbar {
+      position: fixed; inset: auto 0 0 0; height: 48px;
+      background: rgba(13,15,19,0.92); backdrop-filter: blur(16px);
+      border-top: 1px solid rgba(255,255,255,0.08);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 10px; z-index: 9000;
+    }
+    .popup-panel {
+      position: fixed;
+      bottom: 56px;
+      background: #14171c;
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 14px;
+      box-shadow: 0 22px 56px rgba(0,0,0,0.75);
+      z-index: 9200;
+    }
+    .start-menu { right: 10px; width: 320px; max-width: calc(100vw - 20px); }
+    .quick-panel { left: 10px; width: 280px; max-width: calc(100vw - 20px); }
+    .ctx-menu {
+      position: fixed;
+      min-width: 185px;
+      background: #161920;
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 10px;
+      box-shadow: 0 18px 44px rgba(0,0,0,0.72);
+      padding: 4px;
+      z-index: 9500;
+    }
+    .term-input { background: transparent; border: none; outline: none; color: #f4f4f5; width: 100%; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.14); border-radius: 99px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+
+    /* Chrome-like isolated tabs */
+    .ch-tab {
+      max-width: 170px;
+      min-width: 84px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 8px;
+      border-radius: 8px 8px 0 0;
+      font-size: 11px;
+      color: #a1a1aa;
+      background: transparent;
+      border: 1px solid transparent;
+      border-bottom: none;
+      cursor: pointer;
+    }
+    .ch-tab:hover { background: rgba(255,255,255,0.04); color: #e4e4e7; }
+    .ch-tab.active {
+      background: #161920;
+      color: #f4f4f5;
+      border-color: rgba(255,255,255,0.09);
+    }
+  </style>
+</head>
+<body class="wall-default">
+
+  <!-- Boot Screen -->
+  <div id="boot-screen" onclick="if(window.skipBoot)window.skipBoot();else this.style.display='none';" class="fixed inset-0 bg-[#050507] z-[9999] flex flex-col items-center justify-center gap-4 cursor-pointer">
+    <div class="w-12 h-12 rounded-xl border border-white/20 bg-white/[0.04] flex items-center justify-center mono font-bold text-lg text-zinc-100">D</div>
+    <div class="text-center space-y-1">
+      <div class="text-base font-bold tracking-wide text-zinc-100">Dark OS</div>
+      <div id="boot-log" class="text-[11px] mono text-zinc-500">init dark-kernel v0.3...</div>
+    </div>
+    <div class="w-48 h-1 rounded-full bg-white/[0.08] overflow-hidden">
+      <div id="boot-bar" class="h-full bg-emerald-400 transition-all duration-300" style="width:15%"></div>
+    </div>
+    <div class="text-[10px] text-zinc-600 mono">isolated desktop runtime • click to skip</div>
+  </div>
+
+  <!-- Spotlight Search (Ctrl+K) -->
+  <div id="spotlight" class="hidden fixed inset-0 z-[9600] bg-black/55 backdrop-blur-sm flex items-start justify-center pt-24 px-4" onclick="if(event.target===this)toggleSpotlight(false)">
+    <div class="w-full max-w-md bg-[#14171c] border border-white/15 rounded-2xl shadow-2xl overflow-hidden">
+      <div class="flex items-center gap-2 px-3.5 py-3 border-b border-white/[0.08]">
+        <svg class="w-4 h-4 text-zinc-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="spot-in" type="text" placeholder="ابحث عن تطبيق أو ملف داخل Dark OS..." class="flex-1 bg-transparent outline-none text-sm text-zinc-100 placeholder:text-zinc-500" />
+        <span class="text-[10px] mono text-zinc-500 px-1.5 py-0.5 rounded bg-white/[0.06]">ESC</span>
+      </div>
+      <div id="spot-results" class="max-h-72 overflow-y-auto p-2 space-y-1 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- Context Menu -->
+  <div id="ctx-menu" class="ctx-menu hidden text-xs">
+    <button type="button" onclick="openApp('chrome');hideCtx()" class="w-full text-right px-3 py-2 rounded-md hover:bg-white/[0.08] text-zinc-200">فتح Chrome المعزول</button>
+    <button type="button" onclick="openApp('terminal');hideCtx()" class="w-full text-right px-3 py-2 rounded-md hover:bg-white/[0.08] text-zinc-200">فتح الطرفية</button>
+    <button type="button" onclick="openApp('files');hideCtx()" class="w-full text-right px-3 py-2 rounded-md hover:bg-white/[0.08] text-zinc-200">مدير الملفات</button>
+    <div class="my-1 border-t border-white/[0.07]"></div>
+    <button type="button" onclick="createQuickItem('file');hideCtx()" class="w-full text-right px-3 py-2 rounded-md hover:bg-white/[0.08] text-zinc-200">ملف جديد في /home</button>
+    <button type="button" onclick="createQuickItem('dir');hideCtx()" class="w-full text-right px-3 py-2 rounded-md hover:bg-white/[0.08] text-zinc-200">مجلد جديد في /home</button>
+    <div class="my-1 border-t border-white/[0.07]"></div>
+    <button type="button" onclick="openApp('settings');hideCtx()" class="w-full text-right px-3 py-2 rounded-md hover:bg-white/[0.08] text-zinc-300">إعدادات الخلفية والنظام</button>
+  </div>
+
+  <!-- Desktop -->
+  <main id="desktop" class="fixed inset-0 bottom-[48px] p-4 overflow-hidden">
+    <div id="desktop-icons" class="grid grid-flow-col grid-rows-5 sm:grid-rows-6 gap-2 w-fit"></div>
+    <div id="windows-layer" class="fixed inset-0 bottom-[48px] pointer-events-none"></div>
+  </main>
+
+  <!-- Start Menu -->
+  <div id="start-menu" class="popup-panel start-menu hidden p-3 space-y-2.5">
+    <div class="flex items-center justify-between pb-2.5 border-b border-white/[0.08]">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-white/[0.06] border border-white/10 flex items-center justify-center mono text-xs font-bold text-zinc-100">D</div>
+        <div>
+          <div class="text-xs font-bold text-zinc-100">Dark OS</div>
+          <div id="start-user" class="text-[10px] mono text-zinc-500">user@darkos</div>
+        </div>
+      </div>
+      <span class="text-[10px] mono text-emerald-400 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20">v0.3</span>
+    </div>
+    <div id="start-apps-grid" class="grid grid-cols-2 gap-1.5 text-xs"></div>
+    <div class="pt-2 border-t border-white/[0.08] flex items-center justify-between gap-1.5 text-[11px]">
+      <button type="button" onclick="safeNav('android_launcher.html');toggleStart(false)" class="flex-1 text-center py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-zinc-200 font-medium">المشغّل</button>
+      <button type="button" onclick="safeNav('html5_arcade.html');toggleStart(false)" class="flex-1 text-center py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-zinc-200 font-medium">الألعاب</button>
+      <button type="button" onclick="safeNav('emulator_hub.html');toggleStart(false)" class="flex-1 text-center py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-zinc-200 font-medium">المحاكيات</button>
+    </div>
+  </div>
+
+  <!-- Quick Settings Panel -->
+  <div id="quick-panel" class="popup-panel quick-panel hidden p-3 space-y-3 text-xs">
+    <div class="flex items-center justify-between pb-2 border-b border-white/[0.08]">
+      <span class="font-semibold text-zinc-100">مركز التحكم</span>
+      <span class="text-[10px] mono text-emerald-400">معزول محليًا</span>
+    </div>
+    <div class="grid grid-cols-2 gap-2">
+      <button type="button" id="qp-wifi" onclick="toggleQuickFlag('wifi')" class="p-2.5 rounded-xl border border-white/[0.08] bg-emerald-500/15 text-emerald-200 text-right space-y-0.5">
+        <div class="font-semibold">الشبكة</div>
+        <div id="qp-wifi-st" class="text-[10px] opacity-80">متصل</div>
+      </button>
+      <button type="button" id="qp-strict" onclick="toggleQuickFlag('strictSandbox')" class="p-2.5 rounded-xl border border-white/[0.08] bg-emerald-500/15 text-emerald-200 text-right space-y-0.5">
+        <div class="font-semibold">عزل Chrome</div>
+        <div id="qp-strict-st" class="text-[10px] opacity-80">صارم (مفعّل)</div>
+      </button>
+    </div>
+    <div class="p-2.5 rounded-xl bg-zinc-950/70 border border-white/[0.06] space-y-1 text-[11px] text-zinc-400">
+      <div class="flex justify-between"><span>صلاحيات الجهاز</span><span class="text-emerald-400 mono">DENIED</span></div>
+      <div class="flex justify-between"><span>نظام الملفات</span><span class="mono text-zinc-300">VFS / localStorage</span></div>
+      <div class="flex justify-between"><span>النوافذ المفتوحة</span><span id="qp-wins" class="mono text-zinc-300">0</span></div>
+    </div>
+    <div id="qp-date" class="text-[11px] text-zinc-400 text-center mono"></div>
+  </div>
+
+  <!-- Taskbar -->
+  <footer class="taskbar">
+    <div class="flex items-center gap-1.5 min-w-0 flex-1">
+      <button type="button" onclick="toggleStart()" class="h-8 px-3 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] text-xs font-bold text-zinc-100 shrink-0 flex items-center gap-1.5">
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+        <span>Dark</span>
+      </button>
+      <button type="button" onclick="toggleSpotlight(true)" title="بحث (Ctrl+K)" class="h-8 px-2.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.1] text-zinc-400 hover:text-zinc-100 shrink-0 flex items-center gap-1 text-[11px]">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <span class="hidden sm:inline">بحث</span>
+      </button>
+      <div class="w-px h-5 bg-white/[0.08] mx-0.5 shrink-0"></div>
+      <div id="taskbar-apps" class="flex items-center gap-1 overflow-x-auto min-w-0"></div>
+    </div>
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button type="button" onclick="toggleQuick()" class="h-8 px-2.5 rounded-lg hover:bg-white/[0.08] flex items-center gap-2 text-[11px] text-zinc-300">
+        <span id="iso-dot" class="w-1.5 h-1.5 rounded-full bg-emerald-400" title="وضع العزل"></span>
+        <span id="os-clock" class="mono">--:--</span>
+      </button>
+    </div>
+  </footer>
+
+  <script>
+    // ==================== APP REGISTRY ====================
+    const APPS = [
+      { id: 'chrome', label: 'Chrome معزول', short: 'Chrome', glyph: 'CR', color: 'text-emerald-300', border: 'border-emerald-500/30', icon: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><path d="M12 8.5h8.4M9 13.7 4.8 6.5M15 13.7l-4.2 7.2"/></svg>` },
+      { id: 'android', label: 'أندرويد معزول', short: 'Android', glyph: 'VM', color: 'text-sky-300', border: 'border-sky-500/25', icon: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6" y="4" width="12" height="16" rx="2"/><path d="M10 17h4"/></svg>` },
+      { id: 'terminal', label: 'الطرفية', short: 'الطرفية', glyph: '>_', color: 'text-emerald-400', border: 'border-white/10', icon: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>` },
+      { id: 'files', label: 'مدير الملفات', short: 'الملفات', glyph: 'FS', color: 'text-zinc-200', border: 'border-white/10', icon: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>` },
+      { id: 'code', label: 'محرر الأكواد', short: 'الأكواد', glyph: '</>', color: 'text-cyan-300', border: 'border-white/10', icon: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>` },
+      { id: 'notes', label: 'المفكرة', short: 'المفكرة', glyph: 'NT', color: 'text-zinc-300', border: 'border-white/10', icon: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>` },
+      { id: 'calc', label: 'الحاسبة', short: 'الحاسبة', glyph: '+=', color: 'text-amber-300', border: 'border-white/10', icon: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="12" x2="10" y2="12"/><line x1="14" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="10" y2="16"/><line x1="14" y1="16" x2="16" y2="16"/></svg>` },
+      { id: 'snake', label: 'الثعبان', short: 'الثعبان', glyph: 'SN', color: 'text-emerald-300', border: 'border-white/10', icon: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 15h4V9h6"/></svg>` },
+      { id: 'monitor', label: 'النظام والعمليات', short: 'النظام', glyph: 'SY', color: 'text-zinc-300', border: 'border-white/10', icon: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>` },
+      { id: 'store', label: 'متجر التطبيقات', short: 'المتجر', glyph: 'ST', color: 'text-emerald-300', border: 'border-emerald-500/25', icon: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>` },
+      { id: 'settings', label: 'الإعدادات', short: 'الإعدادات', glyph: 'CF', color: 'text-zinc-400', border: 'border-white/10', icon: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>` },
+    ];
+
+    const STORE_CATALOG = [
+      { id: 'paint', label: 'الرسام', desc: 'لوحة رسم HTML5 أوفلاين بالألوان وحفظ PNG', color: 'text-cyan-300' },
+      { id: 'timer', label: 'المؤقت والكرونوميتر', desc: 'ساعة إيقاف وعدّ تنازلي بسيط', color: 'text-amber-300' },
+      { id: 'g2048', label: 'لعبة 2048', desc: 'لعبة أرقام خفيفة أوفلاين بالكامل', color: 'text-emerald-300' },
+    ];
+
+    // ==================== NESTED VIRTUAL FILESYSTEM ====================
+    const OS_KEY = 'dark_os_state_v3';
+    const OLD_KEY = 'dark_os_state_v2';
+    const BOOT_TS = Date.now();
+    const DEFAULT_FS = {
+      type: 'dir',
+      children: {
+        'home': {
+          type: 'dir',
+          children: {
+            'readme.txt': { type: 'file', content: 'Dark OS v0.3\nأوامر جديدة في الطرفية:\nhelp, pwd, cd, ls, tree, find, mkdir, rmdir, touch, cat, head, write, cp, mv, rm, grep, open, chrome, android, ps, uptime, neofetch, clear\n\nاضغط Ctrl+K لفتح البحث السريع.' },
+            'hello.html': { type: 'file', content: '<!doctype html><html dir="rtl"><body style="margin:0;background:#09090b;color:#f4f4f5;font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;text-align:center"><div><h2 style="color:#10b981;margin:0 0 8px">مرحبا من Dark OS v0.3</h2><p style="color:#a1a1aa;margin:0">هذه الصفحة تعمل داخل بيئة معزولة بالكامل.</p></div></body></html>' },
+            'notes': {
+              type: 'dir',
+              children: {
+                'todo.txt': { type: 'file', content: '1. جرّب متصفح Chrome المعزول\n2. جرّب التبديل بين Android 4.4 / 5.1 / 6.0\n3. افتح hello.html داخل Chrome عبر vfs:///home/hello.html' }
+              }
+            }
+          }
+        },
+        'sys': {
+          type: 'dir',
+          children: {
+            'kernel.log': { type: 'file', content: '[0.01] dark-kernel 0.3 booted\n[0.03] vfs tree mounted at /\n[0.05] chrome-sandbox profile loaded (strict)\n[0.08] android-vm profiles ready: 4.4, 5.1, 6.0' },
+            'isolation.conf': { type: 'file', content: 'host_filesystem=DENIED\nhost_camera=DENIED\nhost_microphone=DENIED\nchrome_allow_same_origin=FALSE' }
+          }
+        }
+      }
+    };
+
+    const DEFAULT_STATE = {
+      user: 'user',
+      wall: 'wall-default',
+      wifi: true,
+      strictSandbox: true,
+      bookmarks: [
+        { title: 'مثال محلي', url: 'vfs:///home/hello.html' },
+        { title: 'Example', url: 'https://example.com' },
+        { title: 'ويكيبيديا', url: 'https://ar.wikipedia.org' },
+        { title: 'Archive', url: 'https://archive.org' }
+      ],
+      history: [],
+      installedApps: [],
+      isoUrls: {},
+      fs: DEFAULT_FS
+    };
+
+    function loadState() {
+      try {
+        const s = JSON.parse(localStorage.getItem(OS_KEY) || 'null');
+        if (s && s.fs && s.fs.type === 'dir') return { ...DEFAULT_STATE, ...s };
+        const old = JSON.parse(localStorage.getItem(OLD_KEY) || 'null');
+        if (old && old.fs && old.fs.type === 'dir') {
+          return { ...DEFAULT_STATE, user: old.user || 'user', wall: old.wall || 'wall-default', fs: old.fs };
+        }
+      } catch {}
+      return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    }
+
+    let OS = loadState();
+    let _cwd = ['home'];
+    let _fsCurrentPath = ['home'];
+    let _zTop = 10, _winCounter = 0;
+    const _openWins = {};
+
+    function saveState() { try { localStorage.setItem(OS_KEY, JSON.stringify(OS)); } catch {} }
+    function applyWall() {
+      document.body.className = OS.wall || 'wall-default';
+      const su = document.getElementById('start-user');
+      if (su) su.textContent = (OS.user || 'user') + '@darkos';
+      syncQuickPanel();
+    }
+
+    function getAllDynamicApps() {
+      const installed = (OS.installedApps || []).map(x => ({
+        id: x.id,
+        label: x.label,
+        short: x.label.slice(0, 10),
+        color: x.color || 'text-emerald-300',
+        border: 'border-white/10',
+        url: x.url || null,
+        builtin: !!x.builtin,
+        icon: `<span class="mono text-[10px] font-bold">${(x.label || 'AP').slice(0, 2).toUpperCase()}</span>`
+      }));
+      return [...APPS, ...installed];
+    }
+    function renderDesktopAndStart() {
+      const all = getAllDynamicApps();
+      document.getElementById('desktop-icons').innerHTML = all.map(a => `
+        <button type="button" onclick="openAnyApp('${esc(a.id)}')" class="desk-icon w-[76px] rounded-xl p-2 flex flex-col items-center gap-1.5 text-center">
+          <div class="w-10 h-10 rounded-xl bg-zinc-900/90 border ${a.border} flex items-center justify-center ${a.color}">${a.icon}</div>
+          <span class="text-[11px] text-zinc-200 font-medium leading-tight truncate w-full">${esc(a.short)}</span>
+        </button>`).join('');
+      document.getElementById('start-apps-grid').innerHTML = all.map(a => `
+        <button type="button" onclick="openAnyApp('${esc(a.id)}');toggleStart(false)" class="p-2 rounded-lg bg-white/[0.04] hover:bg-white/[0.1] flex items-center gap-2 text-right font-medium text-zinc-200">
+          <span class="${a.color} shrink-0">${a.icon.replace('w-5 h-5', 'w-4 h-4')}</span>
+          <span class="truncate">${esc(a.label)}</span>
+        </button>`).join('');
+    }
+    window.openAnyApp = function(id) {
+      const custom = (OS.installedApps || []).find(x => x.id === id);
+      if (custom && custom.url) { openApp('chrome', custom.url); return; }
+      openApp(id);
+    };
+    renderDesktopAndStart();
+    applyWall();
+
+    function pathToStr(parts) { return '/' + parts.join('/'); }
+    function resolvePath(input, baseParts = _cwd) {
+      const raw = (input || '').trim();
+      const parts = raw.startsWith('/') ? [] : [...baseParts];
+      for (const seg of raw.split('/')) {
+        if (!seg || seg === '.') continue;
+        if (seg === '..') parts.pop();
+        else parts.push(seg);
+      }
+      return parts;
+    }
+    function getNode(parts) {
+      let cur = OS.fs;
+      for (const p of parts) {
+        if (!cur || cur.type !== 'dir' || !cur.children[p]) return null;
+        cur = cur.children[p];
+      }
+      return cur;
+    }
+    function listAllFiles(node = OS.fs, prefix = '') {
+      let out = [];
+      if (!node || node.type !== 'dir') return out;
+      for (const [k, v] of Object.entries(node.children || {})) {
+        const full = prefix + '/' + k;
+        if (v.type === 'file') out.push(full);
+        else out = out.concat(listAllFiles(v, full));
+      }
+      return out;
+    }
+    function countAllFiles(node = OS.fs) {
+      return listAllFiles(node).length;
+    }
+    function esc(s) { return String(s || '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c])); }
+
+    // ==================== ERROR LOG, TOAST & SAFE NAV ====================
+    const _osErrors = [];
+    window.addEventListener('error', e => {
+      _osErrors.push(`${new Date().toLocaleTimeString('en-GB')} • ${e.message || 'Runtime error'}`);
+      if (_osErrors.length > 20) _osErrors.shift();
+    });
+    window.addEventListener('unhandledrejection', e => {
+      _osErrors.push(`${new Date().toLocaleTimeString('en-GB')} • Promise: ${e.reason?.message || e.reason || 'Error'}`);
+      if (_osErrors.length > 20) _osErrors.shift();
+    });
+
+    window.osToast = function(msg) {
+      let el = document.getElementById('os-toast');
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'os-toast';
+        el.className = 'fixed top-4 left-1/2 -translate-x-1/2 z-[9800] max-w-[92vw] px-4 py-2.5 rounded-xl bg-[#181b22] border border-white/15 text-xs text-zinc-100 shadow-2xl text-center leading-relaxed transition-opacity duration-200';
+        document.body.appendChild(el);
+      }
+      el.textContent = msg;
+      el.style.opacity = '1';
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => { el.style.opacity = '0'; }, 3400);
+    };
+
+    window.safeNav = function(relUrl) {
+      const proto = window.location.protocol;
+      if (proto === 'blob:' || proto === 'about:' || proto === 'data:') {
+        osToast(`الرابط (${relUrl}) يعمل بعد تحميل الـ ZIP وفتح الملفات من مجلد واحد أو استضافة.`);
+        return;
+      }
+      window.location.href = relUrl;
+    };
+
+    // ==================== INDEXEDDB ISO VAULT ====================
+    const ISO_DB_NAME = 'dark_os_iso_vault';
+    const ISO_STORE = 'isos';
+    function openIsoDb() {
+      return new Promise((resolve, reject) => {
+        if (!('indexedDB' in window)) return reject(new Error('IndexedDB غير مدعوم'));
+        const req = indexedDB.open(ISO_DB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(ISO_STORE)) db.createObjectStore(ISO_STORE, { keyPath: 'slot' });
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error || new Error('تعذر فتح التخزين'));
+      });
+    }
+    async function saveIsoToVault(slot, file) {
+      const db = await openIsoDb();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(ISO_STORE, 'readwrite');
+        tx.objectStore(ISO_STORE).put({ slot, name: file.name, size: file.size, savedAt: Date.now(), blob: file });
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => reject(tx.error || new Error('فشل الحفظ (تحقق من المساحة المتاحة)'));
+      });
+    }
+    async function getIsoFromVault(slot) {
+      const db = await openIsoDb();
+      return new Promise((resolve) => {
+        const tx = db.transaction(ISO_STORE, 'readonly');
+        const req = tx.objectStore(ISO_STORE).get(slot);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => resolve(null);
+      });
+    }
+    async function deleteIsoFromVault(slot) {
+      const db = await openIsoDb();
+      return new Promise((resolve) => {
+        const tx = db.transaction(ISO_STORE, 'readwrite');
+        tx.objectStore(ISO_STORE).delete(slot);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+      });
+    }
+
+
+    // ==================== BOOT SEQUENCE ====================
+    let _bootDone = false;
+    window.skipBoot = function skipBoot() {
+      if (_bootDone) return;
+      _bootDone = true;
+      const el = document.getElementById('boot-screen');
+      if (el) el.style.display = 'none';
+    };
+    (function runBoot() {
+      [[30, 'mount nested vfs tree...'], [60, 'init sandboxed chrome profile...'], [85, 'load android-vm (4.4 / 5.1 / 6.0)...'], [100, 'desktop ready']].forEach(([pct, msg], i) => {
+        setTimeout(() => {
+          if (_bootDone) return;
+          const b = document.getElementById('boot-bar'), l = document.getElementById('boot-log');
+          if (b) b.style.width = pct + '%';
+          if (l) l.textContent = msg;
+          if (i === 3) setTimeout(skipBoot, 200);
+        }, (i + 1) * 160);
+      });
+    })();
+
+    // ==================== CLOCK, MENUS, SPOTLIGHT ====================
+    function tickClock() {
+      const now = new Date();
+      document.getElementById('os-clock').textContent = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+      const d = document.getElementById('qp-date');
+      if (d) d.textContent = now.toLocaleDateString('ar-EG', { weekday: 'long', year: 'numeric', month: 'short', day: 'numeric' });
+    }
+    tickClock(); setInterval(tickClock, 10000);
+
+    window.toggleStart = force => {
+      const m = document.getElementById('start-menu');
+      const show = typeof force === 'boolean' ? force : m.classList.contains('hidden');
+      m.classList.toggle('hidden', !show);
+      if (show) { document.getElementById('quick-panel').classList.add('hidden'); hideCtx(); }
+    };
+    window.toggleQuick = force => {
+      const p = document.getElementById('quick-panel');
+      const show = typeof force === 'boolean' ? force : p.classList.contains('hidden');
+      p.classList.toggle('hidden', !show);
+      if (show) { document.getElementById('start-menu').classList.add('hidden'); hideCtx(); syncQuickPanel(); }
+    };
+    function syncQuickPanel() {
+      const wBtn = document.getElementById('qp-wifi'), wSt = document.getElementById('qp-wifi-st');
+      const sBtn = document.getElementById('qp-strict'), sSt = document.getElementById('qp-strict-st');
+      const iso = document.getElementById('iso-dot');
+      if (wBtn && wSt) {
+        wBtn.className = `p-2.5 rounded-xl border border-white/[0.08] text-right space-y-0.5 ${OS.wifi ? 'bg-emerald-500/15 text-emerald-200' : 'bg-white/[0.04] text-zinc-400'}`;
+        wSt.textContent = OS.wifi ? 'متصل' : 'وضع الطيران';
+      }
+      if (sBtn && sSt) {
+        sBtn.className = `p-2.5 rounded-xl border border-white/[0.08] text-right space-y-0.5 ${OS.strictSandbox ? 'bg-emerald-500/15 text-emerald-200' : 'bg-amber-500/15 text-amber-200'}`;
+        sSt.textContent = OS.strictSandbox ? 'صارم (مفعّل)' : 'متوافق';
+      }
+      if (iso) iso.className = `w-1.5 h-1.5 rounded-full ${OS.strictSandbox ? 'bg-emerald-400' : 'bg-amber-400'}`;
+      const qw = document.getElementById('qp-wins');
+      if (qw) qw.textContent = String(Object.keys(_openWins || {}).length);
+    }
+    window.toggleQuickFlag = k => { OS[k] = !OS[k]; saveState(); syncQuickPanel(); if (k === 'strictSandbox') { osToast(OS.strictSandbox ? 'تم تفعيل العزل الصارم لمتصفح Chrome.' : 'تم تفعيل الوضع المتوافق لمتصفح Chrome.'); } };
+
+    window.hideCtx = () => document.getElementById('ctx-menu').classList.add('hidden');
+    document.getElementById('desktop').addEventListener('contextmenu', e => {
+      if (e.target.closest('.os-win') || e.target.closest('.desk-icon')) return;
+      e.preventDefault();
+      const menu = document.getElementById('ctx-menu');
+      menu.style.left = Math.min(window.innerWidth - 200, Math.max(8, e.clientX)) + 'px';
+      menu.style.top = Math.min(window.innerHeight - 240, Math.max(8, e.clientY)) + 'px';
+      menu.classList.remove('hidden');
+      toggleStart(false); toggleQuick(false);
+    });
+    document.getElementById('desktop').addEventListener('pointerdown', e => {
+      if (!e.target.closest('#start-menu')) toggleStart(false);
+      if (!e.target.closest('#quick-panel')) toggleQuick(false);
+      if (!e.target.closest('#ctx-menu')) hideCtx();
+    });
+    window.createQuickItem = type => {
+      const nm = prompt(type === 'dir' ? 'اسم المجلد الجديد في /home:' : 'اسم الملف الجديد في /home:');
+      if (!nm || !nm.trim()) return;
+      const clean = nm.trim().replace(/[/\\]/g, '_');
+      const home = getNode(['home']);
+      home.children[clean] = type === 'dir' ? { type: 'dir', children: {} } : { type: 'file', content: '' };
+      saveState();
+      openApp('files');
+    };
+
+    window.toggleSpotlight = force => {
+      const sp = document.getElementById('spotlight');
+      const show = typeof force === 'boolean' ? force : sp.classList.contains('hidden');
+      sp.classList.toggle('hidden', !show);
+      if (show) {
+        const inp = document.getElementById('spot-in');
+        inp.value = ''; renderSpotlight(''); setTimeout(() => inp.focus(), 30);
+      }
+    };
+    function renderSpotlight(q) {
+      const term = (q || '').trim().toLowerCase();
+      const appHits = APPS.filter(a => !term || a.label.toLowerCase().includes(term) || a.id.includes(term));
+      const fileHits = listAllFiles().filter(f => !term || f.toLowerCase().includes(term)).slice(0, 6);
+      document.getElementById('spot-results').innerHTML = [
+        ...appHits.map(a => `<button type="button" onclick="openApp('${a.id}');toggleSpotlight(false)" class="w-full p-2 rounded-lg hover:bg-white/[0.08] flex items-center justify-between text-right"><span class="text-zinc-100 font-medium">${a.label}</span><span class="text-[10px] mono text-zinc-500">app</span></button>`),
+        ...fileHits.map(f => `<button type="button" onclick="openVfsFile('${esc(f)}');toggleSpotlight(false)" class="w-full p-2 rounded-lg hover:bg-white/[0.08] flex items-center justify-between text-right"><span class="mono text-emerald-300 text-[11px]" dir="ltr">${esc(f)}</span><span class="text-[10px] mono text-zinc-500">file</span></button>`)
+      ].join('') || '<div class="text-center text-zinc-500 py-5">لا توجد نتائج.</div>';
+    }
+    document.getElementById('spot-in').addEventListener('input', e => renderSpotlight(e.target.value));
+    window.addEventListener('keydown', e => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); toggleSpotlight(); }
+      if (e.key === 'Escape') { toggleSpotlight(false); toggleStart(false); toggleQuick(false); hideCtx(); }
+    });
+
+    window.openVfsFile = pathStr => {
+      const parts = resolvePath(pathStr, []);
+      if (pathStr.toLowerCase().endsWith('.html')) openApp('chrome', 'vfs://' + pathToStr(parts));
+      else openApp('notes', parts);
+    };
+
+    // ==================== WINDOW MANAGER ====================
+    // (_zTop, _winCounter, _openWins hoisted above)
+    function renderTaskbar() {
+      document.getElementById('taskbar-apps').innerHTML = Object.entries(_openWins).map(([id, w]) => `
+        <button type="button" onclick="focusOrToggleWin('${id}')" class="h-8 px-2.5 rounded-lg text-[11px] font-medium truncate max-w-[130px] border transition ${w.minimized ? 'bg-white/[0.03] border-transparent text-zinc-400' : 'bg-white/[0.1] border-white/[0.08] text-zinc-100'}">${esc(w.title)}</button>
+      `).join('');
+      syncQuickPanel();
+    }
+    function focusWin(id) {
+      const w = _openWins[id]; if (!w) return;
+      _zTop++; w.el.style.zIndex = String(_zTop);
+      Object.values(_openWins).forEach(x => x.el.classList.remove('focused'));
+      w.el.classList.add('focused'); w.minimized = false; w.el.style.display = 'flex'; renderTaskbar();
+    }
+    window.focusOrToggleWin = id => {
+      const w = _openWins[id]; if (!w) return;
+      if (w.minimized) focusWin(id);
+      else if (Number(w.el.style.zIndex) === _zTop) { w.minimized = true; w.el.style.display = 'none'; renderTaskbar(); }
+      else focusWin(id);
+    };
+    window.closeWin = id => {
+      const w = _openWins[id]; if (!w) return;
+      if (w.cleanup) w.cleanup();
+      w.el.remove(); delete _openWins[id]; renderTaskbar();
+    };
+    window.minWin = id => { const w = _openWins[id]; if (!w) return; w.minimized = true; w.el.style.display = 'none'; renderTaskbar(); };
+    window.maxWin = id => { const w = _openWins[id]; if (w) w.el.classList.toggle('maximized'); };
+
+    function createWindow(id, title, width, height, contentHtml) {
+      if (_openWins[id]) { focusWin(id); return _openWins[id].el.querySelector('.os-win-body'); }
+      _winCounter++;
+      const el = document.createElement('div');
+      el.className = 'os-win pointer-events-auto';
+      const isMobile = window.innerWidth < 640;
+      const w = isMobile ? Math.min(window.innerWidth - 12, width) : Math.min(window.innerWidth - 40, width);
+      const h = isMobile ? Math.min(window.innerHeight - 66, height) : Math.min(window.innerHeight - 76, height);
+      const off = ((_winCounter - 1) % 6) * 22;
+      el.style.width = w + 'px'; el.style.height = h + 'px';
+      el.style.top = (isMobile ? 6 : Math.min(26 + off, 110)) + 'px';
+      el.style.left = (isMobile ? 6 : Math.max(12, (window.innerWidth - w) / 2 - off + 20)) + 'px';
+      el.innerHTML = `
+        <div class="win-bar h-9 px-3 bg-[#171a20] border-b border-white/[0.08] flex items-center justify-between gap-2 cursor-move shrink-0">
+          <span class="text-xs font-semibold text-zinc-200 truncate">${esc(title)}</span>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" onclick="minWin('${id}')" class="w-6 h-6 rounded hover:bg-white/10 text-zinc-400 text-xs">−</button>
+            <button type="button" onclick="maxWin('${id}')" class="w-6 h-6 rounded hover:bg-white/10 text-zinc-400 text-[10px]">□</button>
+            <button type="button" onclick="closeWin('${id}')" class="w-6 h-6 rounded hover:bg-red-500/30 text-zinc-400 hover:text-red-200 text-xs">×</button>
+          </div>
+        </div>
+        <div class="os-win-body"></div>
+        <div class="win-resize" title="تغيير الحجم"></div>`;
+      document.getElementById('windows-layer').appendChild(el);
+      const body = el.querySelector('.os-win-body'); body.innerHTML = contentHtml;
+      el.addEventListener('pointerdown', () => focusWin(id));
+
+      // Dragging
+      const bar = el.querySelector('.win-bar');
+      let dragging = false, sx = 0, sy = 0, sl = 0, st = 0;
+      bar.addEventListener('pointerdown', e => {
+        if (e.target.closest('button') || el.classList.contains('maximized')) return;
+        dragging = true; sx = e.clientX; sy = e.clientY; sl = el.offsetLeft; st = el.offsetTop; bar.setPointerCapture(e.pointerId);
+      });
+      bar.addEventListener('pointermove', e => {
+        if (!dragging) return;
+        el.style.left = Math.max(0, Math.min(window.innerWidth - 60, sl + (e.clientX - sx))) + 'px';
+        el.style.top = Math.max(0, Math.min(window.innerHeight - 86, st + (e.clientY - sy))) + 'px';
+      });
+      bar.addEventListener('pointerup', () => { dragging = false; });
+
+      // Resizing (RTL bottom-left handle)
+      const rz = el.querySelector('.win-resize');
+      let resizing = false, rx = 0, ry = 0, rw = 0, rh = 0, rl = 0;
+      rz.addEventListener('pointerdown', e => {
+        e.stopPropagation();
+        resizing = true; rx = e.clientX; ry = e.clientY; rw = el.offsetWidth; rh = el.offsetHeight; rl = el.offsetLeft;
+        rz.setPointerCapture(e.pointerId);
+      });
+      rz.addEventListener('pointermove', e => {
+        if (!resizing) return;
+        const dw = rx - e.clientX;
+        const nw = Math.max(280, Math.min(window.innerWidth - 16, rw + dw));
+        const nh = Math.max(210, Math.min(window.innerHeight - 60, rh + (e.clientY - ry)));
+        el.style.width = nw + 'px';
+        el.style.height = nh + 'px';
+        el.style.left = Math.max(0, rl - (nw - rw)) + 'px';
+      });
+      rz.addEventListener('pointerup', () => { resizing = false; });
+
+      _openWins[id] = { el, title, minimized: false, cleanup: null };
+      focusWin(id);
+      return body;
+    }
+
+    // ==================== APPS ====================
+    window.openApp = function(name, arg) {
+
+      // 1. ISOLATED CHROME-LIKE BROWSER
+      if (name === 'chrome') {
+        if (_openWins['chrome'] && typeof arg === 'string') {
+          focusWin('chrome');
+          if (window._chromeOpenUrl) window._chromeOpenUrl(arg);
+          return;
+        }
+        const body = createWindow('chrome', 'Chrome المعزول', 780, 520, `
+          <div class="h-full flex flex-col bg-[#0e1014]" dir="ltr">
+            <!-- Tabs Bar -->
+            <div class="flex items-end gap-1 px-2 pt-1.5 bg-[#0a0c0f] border-b border-white/[0.08] overflow-x-auto shrink-0">
+              <div id="ch-tabs" class="flex items-end gap-1 min-w-0"></div>
+              <button type="button" id="ch-newtab" title="تبويب جديد" class="mb-1 w-6 h-6 rounded hover:bg-white/10 text-zinc-400 hover:text-zinc-100 text-sm shrink-0">+</button>
+            </div>
+            <!-- Toolbar -->
+            <div class="flex items-center gap-1.5 px-2.5 py-1.5 bg-[#161920] border-b border-white/[0.07] shrink-0">
+              <button type="button" id="ch-back" class="w-7 h-7 rounded-lg hover:bg-white/10 text-zinc-400 text-xs">←</button>
+              <button type="button" id="ch-fwd" class="w-7 h-7 rounded-lg hover:bg-white/10 text-zinc-400 text-xs">→</button>
+              <button type="button" id="ch-rel" class="w-7 h-7 rounded-lg hover:bg-white/10 text-zinc-400 text-xs">↻</button>
+              <button type="button" id="ch-home" class="w-7 h-7 rounded-lg hover:bg-white/10 text-zinc-400 text-xs">⌂</button>
+              <div class="flex-1 flex items-center gap-1.5 bg-[#0b0d10] border border-white/10 rounded-full px-3 h-8 min-w-0">
+                <span id="ch-shield" title="عزل كامل عن ملفات Dark OS وجهازك" class="text-[10px] mono font-semibold text-emerald-400 shrink-0">SANDBOX</span>
+                <input id="ch-url" type="text" placeholder="اكتب رابط https:// أو vfs:///home/hello.html" class="flex-1 bg-transparent outline-none text-xs text-zinc-100 mono min-w-0" />
+              </div>
+              <button type="button" id="ch-bm-add" title="حفظ في المفضلة" class="w-7 h-7 rounded-lg hover:bg-white/10 text-zinc-400 hover:text-amber-300 text-xs">★</button>
+              <button type="button" id="ch-go" class="px-3 h-7 rounded-full bg-emerald-500 text-zinc-950 text-[11px] font-bold shrink-0">Go</button>
+            </div>
+            <!-- Bookmarks Bar -->
+            <div id="ch-bms" class="flex items-center gap-1.5 px-2.5 py-1 bg-[#12151a] border-b border-white/[0.06] overflow-x-auto text-[11px] shrink-0"></div>
+            <!-- Viewport -->
+            <div class="flex-1 relative bg-[#0b0d10] min-h-0">
+              <iframe id="ch-frame" class="w-full h-full border-0 bg-[#0b0d10] hidden"></iframe>
+              <div id="ch-overlay" class="w-full h-full overflow-y-auto p-5" dir="rtl"></div>
+            </div>
+          </div>`);
+
+        const tabsEl = body.querySelector('#ch-tabs');
+        const bmsEl = body.querySelector('#ch-bms');
+        const urlIn = body.querySelector('#ch-url');
+        const frame = body.querySelector('#ch-frame');
+        const overlay = body.querySelector('#ch-overlay');
+        const shield = body.querySelector('#ch-shield');
+
+        let tabSeq = 1;
+        let tabs = [{ id: tabSeq++, title: 'تبويب جديد', url: 'chrome://newtab', hist: ['chrome://newtab'], hi: 0 }];
+        let activeId = tabs[0].id;
+
+        const getTab = () => tabs.find(t => t.id === activeId) || tabs[0];
+        const updateSandbox = () => {
+          const strict = !!OS.strictSandbox;
+          frame.setAttribute('sandbox', strict
+            ? 'allow-scripts allow-forms allow-popups'
+            : 'allow-scripts allow-forms allow-popups allow-same-origin');
+          shield.textContent = strict ? 'SANDBOX+' : 'SANDBOX';
+          shield.className = `text-[10px] mono font-semibold shrink-0 ${strict ? 'text-emerald-400' : 'text-amber-400'}`;
+        };
+        const renderBookmarks = () => {
+          bmsEl.innerHTML = (OS.bookmarks || []).map(b => `
+            <button type="button" data-bm="${esc(b.url)}" class="px-2 py-0.5 rounded bg-white/[0.05] hover:bg-white/[0.12] text-zinc-300 shrink-0">${esc(b.title)}</button>
+          `).join('') + `<button type="button" id="ch-clear-h" class="mr-auto px-2 py-0.5 rounded text-zinc-500 hover:text-red-300 shrink-0">مسح السجل</button>`;
+          bmsEl.querySelectorAll('[data-bm]').forEach(btn => btn.onclick = () => navigate(btn.dataset.bm));
+          const ch = bmsEl.querySelector('#ch-clear-h');
+          if (ch) ch.onclick = () => { OS.history = []; saveState(); if (getTab().url === 'chrome://newtab') renderNewTab(); };
+        };
+        const renderTabs = () => {
+          tabsEl.innerHTML = tabs.map(t => `
+            <div class="ch-tab ${t.id === activeId ? 'active' : ''}" data-tid="${t.id}">
+              <span class="truncate flex-1">${esc(t.title)}</span>
+              ${tabs.length > 1 ? `<button type="button" data-tclose="${t.id}" class="text-zinc-500 hover:text-red-300 text-[10px]">×</button>` : ''}
+            </div>`).join('');
+          tabsEl.querySelectorAll('[data-tid]').forEach(el => {
+            el.onclick = e => {
+              if (e.target.closest('[data-tclose]')) return;
+              activeId = Number(el.dataset.tid);
+              renderTabs();
+              loadTabUrl(getTab().url, false);
+            };
+          });
+          tabsEl.querySelectorAll('[data-tclose]').forEach(btn => {
+            btn.onclick = e => {
+              e.stopPropagation();
+              const cid = Number(btn.dataset.tclose);
+              tabs = tabs.filter(x => x.id !== cid);
+              if (activeId === cid) activeId = tabs[0].id;
+              renderTabs(); loadTabUrl(getTab().url, false);
+            };
+          });
+        };
+
+        const renderNewTab = () => {
+          frame.classList.add('hidden');
+          frame.src = 'about:blank';
+          overlay.classList.remove('hidden');
+          const vfsHtmls = listAllFiles().filter(f => f.toLowerCase().endsWith('.html'));
+          overlay.innerHTML = `
+            <div class="max-w-lg mx-auto pt-4 space-y-5 text-xs">
+              <div class="text-center space-y-1.5">
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-[11px] font-medium">
+                  <span>وضع العزل الكامل مفعّل</span>
+                </div>
+                <h2 class="text-xl font-bold text-zinc-100">Chrome المعزول</h2>
+                <p class="text-[11px] text-zinc-400">كل الصفحات تعمل داخل إطار <span class="mono">iframe sandbox</span> بدون صلاحيات لملفات جهازك أو الكاميرا أو المايك.</p>
+              </div>
+              <div class="flex gap-1.5" dir="ltr">
+                <input id="nt-q" type="text" placeholder="https://example.com أو vfs:///home/hello.html" class="flex-1 bg-zinc-950 border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-zinc-100 mono outline-none focus:border-emerald-500/50" />
+                <button type="button" id="nt-go" class="px-4 rounded-xl bg-emerald-500 text-zinc-950 font-bold text-xs">فتح</button>
+              </div>
+              <div class="space-y-2">
+                <div class="text-[11px] text-zinc-400 font-medium">صفحات محلية داخل Dark OS (تعمل أوفلاين 100%)</div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                  ${vfsHtmls.map(f => `<button type="button" data-open="vfs://${esc(f)}" class="p-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.06] text-right mono text-[11px] text-emerald-300" dir="ltr">${esc(f)}</button>`).join('') || '<div class="text-zinc-500">لا توجد ملفات HTML بعد.</div>'}
+                </div>
+              </div>
+              <div class="p-3 rounded-xl bg-white/[0.03] border border-white/[0.06] space-y-1 text-[11px] text-zinc-400 leading-relaxed">
+                <div class="text-zinc-200 font-semibold">ملاحظة تقنية صريحة:</div>
+                <div>المتصفح هنا معزول داخل نافذة النظام، ولا يمكن لملف HTML تضمين محرك Chromium الأصلي أو تجاوز حماية <span class="mono">X-Frame-Options</span> لبعض المواقع الكبرى مثل Google وYouTube.</div>
+              </div>
+            </div>`;
+          overlay.querySelector('#nt-go').onclick = () => navigate(overlay.querySelector('#nt-q').value);
+          overlay.querySelector('#nt-q').addEventListener('keydown', e => { if (e.key === 'Enter') navigate(e.target.value); });
+          overlay.querySelectorAll('[data-open]').forEach(b => b.onclick = () => navigate(b.dataset.open));
+        };
+
+        const renderBlockedHint = (url, reason) => {
+          frame.classList.add('hidden');
+          overlay.classList.remove('hidden');
+          overlay.innerHTML = `
+            <div class="max-w-md mx-auto pt-8 text-center space-y-3 text-xs">
+              <div class="text-sm font-bold text-zinc-100">${esc(reason)}</div>
+              <div class="mono text-[11px] text-zinc-400 break-all" dir="ltr">${esc(url)}</div>
+              <p class="text-[11px] text-zinc-400 leading-relaxed">لو ظهرت صفحة فارغة فغالبًا الموقع يمنع العرض داخل إطار (<span class="mono">X-Frame-Options / CSP</span>) لحماية المستخدم.</p>
+              <div class="flex justify-center gap-2 pt-2">
+                <a href="${esc(url)}" target="_blank" rel="noopener noreferrer" class="px-4 py-2 rounded-lg bg-zinc-100 text-zinc-950 font-bold">فتح في تبويب خارجي</a>
+                <button type="button" id="ov-back" class="px-4 py-2 rounded-lg bg-white/[0.08] text-zinc-200">رجوع</button>
+              </div>
+            </div>`;
+          overlay.querySelector('#ov-back').onclick = renderNewTab;
+        };
+
+        const loadTabUrl = (raw, pushHist = true) => {
+          const t = getTab();
+          const u = (raw || '').trim() || 'chrome://newtab';
+          t.url = u;
+          urlIn.value = u;
+          if (pushHist && t.hist[t.hi] !== u) {
+            t.hist = t.hist.slice(0, t.hi + 1);
+            t.hist.push(u);
+            t.hi = t.hist.length - 1;
+          }
+          updateSandbox();
+
+          if (u === 'chrome://newtab') { t.title = 'تبويب جديد'; renderTabs(); renderNewTab(); return; }
+          if (u.startsWith('vfs://')) {
+            const p = u.slice(6);
+            const parts = resolvePath(p, []);
+            const node = getNode(parts);
+            if (!node || node.type !== 'file') {
+              t.title = 'غير موجود'; renderTabs();
+              renderBlockedHint(u, 'الملف غير موجود داخل Dark OS');
+              return;
+            }
+            t.title = parts[parts.length - 1] || 'ملف';
+            overlay.classList.add('hidden');
+            frame.classList.remove('hidden');
+            frame.removeAttribute('src');
+            frame.srcdoc = node.content || '';
+            renderTabs();
+            return;
+          }
+
+          if (!/^https?:\/\//i.test(u)) {
+            if (u.includes('.') && !u.includes(' ')) {
+              return loadTabUrl('https://' + u, pushHist);
+            }
+            const searchUrl = 'https://duckduckgo.com/?q=' + encodeURIComponent(u);
+            t.title = u; renderTabs();
+            renderBlockedHint(searchUrl, `بحث معزول: ${u}`);
+            return;
+          }
+
+          if (!OS.wifi) {
+            t.title = 'أوفلاين'; renderTabs();
+            renderBlockedHint(u, 'الشبكة متوقفة من مركز التحكم');
+            return;
+          }
+
+          const host = (() => { try { return new URL(u).hostname; } catch { return u; } })();
+          t.title = host;
+          if (/^(www\.)?(google\.|youtube\.|facebook\.|instagram\.|twitter\.|x\.com|github\.com)/i.test(host)) {
+            renderTabs();
+            renderBlockedHint(u, 'الموقع يمنع الفتح داخل iframe');
+            return;
+          }
+          overlay.classList.add('hidden');
+          frame.classList.remove('hidden');
+          frame.removeAttribute('srcdoc');
+          frame.src = u;
+          OS.history = [{ url: u, t: Date.now() }, ...(OS.history || [])].slice(0, 30);
+          saveState();
+          renderTabs();
+        };
+
+        const navigate = raw => loadTabUrl(raw, true);
+        window._chromeOpenUrl = navigate;
+
+        body.querySelector('#ch-go').onclick = () => navigate(urlIn.value);
+        urlIn.addEventListener('keydown', e => { if (e.key === 'Enter') navigate(urlIn.value); });
+        body.querySelector('#ch-home').onclick = () => navigate('chrome://newtab');
+        body.querySelector('#ch-rel').onclick = () => loadTabUrl(getTab().url, false);
+        body.querySelector('#ch-back').onclick = () => { const t = getTab(); if (t.hi > 0) { t.hi--; loadTabUrl(t.hist[t.hi], false); } };
+        body.querySelector('#ch-fwd').onclick = () => { const t = getTab(); if (t.hi < t.hist.length - 1) { t.hi++; loadTabUrl(t.hist[t.hi], false); } };
+        body.querySelector('#ch-newtab').onclick = () => {
+          const nt = { id: tabSeq++, title: 'تبويب جديد', url: 'chrome://newtab', hist: ['chrome://newtab'], hi: 0 };
+          tabs.push(nt); activeId = nt.id; renderTabs(); loadTabUrl(nt.url, false);
+        };
+        body.querySelector('#ch-bm-add').onclick = () => {
+          const t = getTab();
+          if (t.url === 'chrome://newtab') return;
+          if (!(OS.bookmarks || []).some(b => b.url === t.url)) {
+            OS.bookmarks = [...(OS.bookmarks || []), { title: t.title.slice(0, 16), url: t.url }];
+            saveState(); renderBookmarks();
+          }
+        };
+
+        renderBookmarks();
+        renderTabs();
+        navigate(typeof arg === 'string' ? arg : 'chrome://newtab');
+      }
+
+      // 2. ISOLATED ANDROID VM (4.4 / 5.1 / 6.0 UI + real ISO v86 link)
+      else if (name === 'android') {
+        const initVer = (arg === '5.1' || arg === '6.0' || arg === '4.4') ? arg : '4.4';
+        const body = createWindow('android', 'Android VM (معزول)', 380, 610, `
+          <div class="h-full flex flex-col bg-[#07080a] text-white" dir="ltr">
+            <!-- Version Switcher -->
+            <div class="flex items-center gap-1 p-1.5 bg-[#12151a] border-b border-white/[0.08] text-[10px] shrink-0">
+              <button type="button" data-ver="4.4" class="flex-1 py-1 rounded-md font-semibold">4.4 KitKat</button>
+              <button type="button" data-ver="5.1" class="flex-1 py-1 rounded-md font-semibold">5.1 Lollipop</button>
+              <button type="button" data-ver="6.0" class="flex-1 py-1 rounded-md font-semibold">6.0 Marshmallow</button>
+            </div>
+            <!-- Android Screen -->
+            <div class="flex-1 flex flex-col min-h-0 m-2 rounded-2xl overflow-hidden border border-white/10 shadow-2xl">
+              <div id="av-status" class="h-6 px-3 flex items-center justify-between text-[10px] mono text-zinc-200 bg-black">
+                <span id="av-ver-lbl">4.4.4 KitKat</span>
+                <span class="flex items-center gap-2"><span class="text-emerald-400">ISO-LOCK</span><span id="av-time">--:--</span></span>
+              </div>
+              <div id="av-screen" class="flex-1 flex flex-col relative overflow-y-auto"></div>
+              <div id="av-nav" class="h-11 bg-black border-t border-white/10 flex items-center justify-around text-zinc-300 shrink-0">
+                <button type="button" id="av-back" class="px-5 py-2 hover:text-white text-sm">◁</button>
+                <button type="button" id="av-home" class="px-5 py-2 hover:text-white text-sm">⌂</button>
+                <button type="button" id="av-rec" class="px-5 py-2 hover:text-white text-xs">▢</button>
+              </div>
+            </div>
+          </div>`);
+
+        const PROFILES = {
+          '4.4': { label: '4.4.4 KitKat', ui: 'Holo Dark', api: 'API 19', bg: 'linear-gradient(165deg,#0d1d29 0%,#10151f 60%,#08090c 100%)', nav: ['◁','⌂','▢'], accent: '#38bdf8' },
+          '5.1': { label: '5.1.1 Lollipop', ui: 'Material Design', api: 'API 22', bg: 'linear-gradient(165deg,#0b2527 0%,#0f1419 60%,#090a0c 100%)', nav: ['◀','○','□'], accent: '#2dd4bf' },
+          '6.0': { label: '6.0.1 Marshmallow', ui: 'Material + Runtime Perms', api: 'API 23', bg: 'linear-gradient(165deg,#0d221c 0%,#101318 60%,#08090b 100%)', nav: ['◀','○','□'], accent: '#10b981' }
+        };
+        let curVer = initVer;
+        const scr = body.querySelector('#av-screen');
+        const updClock = () => { const el = body.querySelector('#av-time'); if (el) el.textContent = new Date().toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' }); };
+        updClock(); const avt = setInterval(updClock, 15000);
+        _openWins['android'].cleanup = () => clearInterval(avt);
+
+        const paintVerBtns = () => {
+          body.querySelectorAll('[data-ver]').forEach(b => {
+            const on = b.dataset.ver === curVer;
+            b.className = `flex-1 py-1 rounded-md font-semibold transition ${on ? 'bg-emerald-500 text-zinc-950' : 'bg-white/[0.05] text-zinc-300 hover:bg-white/[0.1]'}`;
+          });
+          const p = PROFILES[curVer];
+          body.querySelector('#av-ver-lbl').textContent = p.label;
+          scr.style.background = p.bg;
+          body.querySelector('#av-back').textContent = p.nav[0];
+          body.querySelector('#av-home').textContent = p.nav[1];
+          body.querySelector('#av-rec').textContent = p.nav[2];
+        };
+
+        const renderHome = () => {
+          const p = PROFILES[curVer];
+          scr.innerHTML = `
+            <div class="p-4 flex-1 flex flex-col justify-between">
+              <div class="text-center pt-5 space-y-1.5">
+                <div class="text-4xl font-light tracking-tight mono">${new Date().toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' })}</div>
+                <div class="text-[11px] text-zinc-300">${p.label} • ${p.ui}</div>
+                <div class="inline-block px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/25 text-emerald-300 text-[10px] font-medium">معزول عن الجهاز الأساسي</div>
+              </div>
+              <div class="grid grid-cols-2 gap-2 text-center text-[11px] pb-1">
+                <button type="button" data-a="settings" class="p-3 rounded-xl bg-white/[0.07] hover:bg-white/[0.14] space-y-1"><div class="mono font-bold text-zinc-100">SET</div><div>الإعدادات والعزل</div></button>
+                <button type="button" data-a="browser" class="p-3 rounded-xl bg-white/[0.07] hover:bg-white/[0.14] space-y-1"><div class="mono font-bold text-emerald-300">WEB</div><div>متصفح معزول</div></button>
+                <button type="button" data-a="perms" class="p-3 rounded-xl bg-white/[0.07] hover:bg-white/[0.14] space-y-1"><div class="mono font-bold text-amber-300">SEC</div><div>صلاحيات النظام</div></button>
+                <button type="button" data-a="iso" class="p-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/25 space-y-1"><div class="mono font-bold text-emerald-300">ISO</div><div>إقلاع حقيقي (v86)</div></button>
+              </div>
+            </div>`;
+          scr.querySelectorAll('[data-a]').forEach(b => b.onclick = () => renderSub(b.dataset.a));
+        };
+
+        const renderSub = which => {
+          const p = PROFILES[curVer];
+          if (which === 'settings') {
+            scr.innerHTML = `<div class="p-3.5 space-y-2 text-xs text-zinc-200" dir="rtl">
+              <div class="font-bold pb-2 border-b border-white/10" style="color:${p.accent}">حول النظام (${p.label})</div>
+              <div class="p-2.5 rounded-lg bg-white/[0.06] flex justify-between"><span>الإصدار</span><span class="mono">${p.label}</span></div>
+              <div class="p-2.5 rounded-lg bg-white/[0.06] flex justify-between"><span>واجهة العرض</span><span class="mono">${p.ui}</span></div>
+              <div class="p-2.5 rounded-lg bg-white/[0.06] flex justify-between"><span>المستوى البرمجي</span><span class="mono">${p.api}</span></div>
+              <div class="p-2.5 rounded-lg bg-white/[0.06] flex justify-between"><span>العزل عن الجهاز</span><span class="text-emerald-400">مفصول بالكامل</span></div>
+              <p class="text-[10.5px] text-zinc-400 leading-relaxed pt-1">هذه محاكاة واجهة خفيفة للتعلم والتجربة. لتشغيل نواة Android-x86 حقيقية معزولة تمامًا استخدم خيار <b>إقلاع حقيقي (v86)</b> أو خادم سحابي (Redroid).</p>
+            </div>`;
+          } else if (which === 'perms') {
+            scr.innerHTML = `<div class="p-3.5 space-y-2 text-xs text-zinc-200" dir="rtl">
+              <div class="font-bold text-amber-300 pb-2 border-b border-white/10">حالة العزل والأمان</div>
+              ${[['ملفات الهاتف/الكمبيوتر','ممنوع (مفصول)'],['الكاميرا','ممنوع'],['الميكروفون','ممنوع'],['جهات الاتصال والرسائل','ممنوع'],['البيانات المؤقتة','محصورة داخل المتصفح']].map(([k,v]) =>
+                `<div class="p-2.5 rounded-lg bg-white/[0.05] flex justify-between gap-2"><span>${k}</span><span class="text-emerald-400 text-[11px] font-medium">${v}</span></div>`
+              ).join('')}
+            </div>`;
+          } else if (which === 'browser') {
+            scr.innerHTML = `<div class="h-full flex flex-col p-2 gap-1.5 text-xs">
+              <div class="flex gap-1">
+                <input id="av-url" type="text" value="https://example.com" class="flex-1 bg-zinc-900 border border-white/15 rounded px-2 py-1 text-[11px] mono" />
+                <button type="button" id="av-go" class="px-2.5 py-1 rounded bg-emerald-500 text-zinc-950 font-bold text-[11px]">Go</button>
+              </div>
+              <iframe id="av-br" src="about:blank" class="flex-1 rounded bg-zinc-950 border border-white/10" sandbox="allow-scripts allow-forms"></iframe>
+            </div>`;
+            scr.querySelector('#av-go').onclick = () => {
+              const u = scr.querySelector('#av-url').value.trim();
+              if (/^https?:\/\//i.test(u)) scr.querySelector('#av-br').src = u;
+            };
+          } else if (which === 'iso') {
+            scr.innerHTML = `<div class="p-3.5 space-y-2.5 text-xs text-zinc-200 leading-relaxed" dir="rtl">
+              <div class="font-bold text-emerald-300">مخزن ISO التلقائي — Android ${curVer}</div>
+              <div id="iso-vault-status" class="p-2.5 rounded-lg bg-white/[0.05] border border-white/[0.08] text-[11px] text-zinc-400">جارٍ فحص التخزين المعزول...</div>
+              <label class="block text-center py-2 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] text-zinc-100 font-semibold cursor-pointer">
+                <span>اختيار ملف ISO من الجهاز</span>
+                <input id="iso-file-pick" type="file" accept=".iso,.img" class="hidden" />
+              </label>
+              <div class="p-2.5 rounded-lg bg-white/[0.04] border border-white/[0.07] space-y-1.5">
+                <div class="text-[10.5px] text-zinc-300 font-medium">أو رابط مباشر من سحابة التخزين</div>
+                <div class="flex gap-1" dir="ltr">
+                  <input id="iso-cloud-url" type="text" placeholder="https://.../android-x86-4.4.iso" class="flex-1 bg-zinc-950 border border-white/10 rounded px-2 py-1 text-[10.5px] mono text-zinc-100" />
+                  <button type="button" id="iso-cloud-save" class="px-2.5 py-1 rounded bg-white/[0.12] hover:bg-white/[0.2] text-[10.5px] font-semibold">حفظ</button>
+                </div>
+              </div>
+              <button type="button" id="iso-open-hub" class="w-full py-2 rounded-lg bg-emerald-500 text-zinc-950 font-bold">فتح مركز المحاكيات (v86)</button>
+              <button type="button" id="iso-del-btn" class="hidden w-full py-1.5 rounded-lg bg-red-500/15 hover:bg-red-500/25 text-red-300 text-[11px]">حذف الـ ISO المحفوظ</button>
+              <p class="text-[10.5px] text-zinc-400 leading-relaxed">يُفضّل <b>Android-x86 4.4</b> كبداية. التحميل من الجهاز يلغي وقت التنزيل لكنه لا يسرّع محاكاة المتصفح (<span class="mono">v86</span> بدون كرت شاشة حقيقي).</p>
+            </div>`;
+            scr.querySelector('#iso-open-hub').onclick = () => safeNav('emulator_hub.html');
+            OS.isoUrls = OS.isoUrls || {};
+            const urlInp = scr.querySelector('#iso-cloud-url');
+            urlInp.value = OS.isoUrls['android_' + curVer] || '';
+            scr.querySelector('#iso-cloud-save').onclick = () => {
+              const u = urlInp.value.trim();
+              if (!u) { delete OS.isoUrls['android_' + curVer]; saveState(); osToast('تم مسح الرابط.'); return; }
+              if (!/^https?:\/\//i.test(u)) { osToast('أدخل رابطًا يبدأ بـ https://'); return; }
+              OS.isoUrls['android_' + curVer] = u; saveState();
+              osToast('تم حفظ رابط الـ ISO السحابي داخل Dark OS.');
+              refreshVault();
+            };
+            const stEl = scr.querySelector('#iso-vault-status');
+            const delBtn = scr.querySelector('#iso-del-btn');
+            const slotKey = 'android_' + curVer;
+            const refreshVault = async () => {
+              try {
+                const rec = await getIsoFromVault(slotKey);
+                if (rec) {
+                  const mb = (rec.size / (1024 * 1024)).toFixed(1);
+                  stEl.className = 'p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-[11px] text-emerald-200 space-y-0.5';
+                  stEl.innerHTML = `<div class="font-semibold">تم اكتشاف ISO محفوظ تلقائيًا</div><div class="mono text-[10px] truncate" dir="ltr">${esc(rec.name)} (${mb} MB)</div>`;
+                  delBtn.classList.remove('hidden');
+                } else {
+                  stEl.className = 'p-2.5 rounded-lg bg-white/[0.05] border border-white/[0.08] text-[11px] text-zinc-400';
+                  stEl.textContent = 'لا يوجد ملف ISO محفوظ لهذا الإصدار بعد.';
+                  delBtn.classList.add('hidden');
+                }
+              } catch (err) {
+                stEl.textContent = 'تعذر فحص IndexedDB: ' + (err.message || err);
+              }
+            };
+            scr.querySelector('#iso-file-pick').onchange = async e => {
+              const file = e.target.files?.[0];
+              if (!file) return;
+              stEl.textContent = 'جارٍ حفظ الملف في التخزين المعزول...';
+              try {
+                await saveIsoToVault(slotKey, file);
+                osToast('تم حفظ ملف الـ ISO داخل Dark OS.');
+                refreshVault();
+              } catch (err) {
+                stEl.className = 'p-2.5 rounded-lg bg-red-500/10 border border-red-500/25 text-[11px] text-red-300';
+                stEl.textContent = 'تعذر الحفظ: ' + (err.message || 'المساحة غير كافية');
+              }
+            };
+            delBtn.onclick = async () => {
+              await deleteIsoFromVault(slotKey);
+              osToast('تم حذف الـ ISO من المخزن المعزول.');
+              refreshVault();
+            };
+            refreshVault();
+          }
+        };
+
+        body.querySelectorAll('[data-ver]').forEach(b => b.onclick = () => { curVer = b.dataset.ver; paintVerBtns(); renderHome(); });
+        body.querySelector('#av-home').onclick = renderHome;
+        body.querySelector('#av-back').onclick = renderHome;
+        body.querySelector('#av-rec').onclick = renderHome;
+        paintVerBtns(); renderHome();
+      }
+
+      // 3. TERMINAL (darksh 0.3)
+      else if (name === 'terminal') {
+        const body = createWindow('terminal', 'الطرفية (darksh 0.3)', 600, 410, `
+          <div class="p-3 h-full flex flex-col mono text-xs text-zinc-300 gap-2" dir="ltr">
+            <div id="term-out" class="flex-1 overflow-y-auto space-y-1 whitespace-pre-wrap leading-relaxed">Dark OS shell (darksh 0.3) — type 'help' for commands.</div>
+            <div class="flex items-center gap-1.5 border-t border-white/[0.08] pt-2">
+              <span id="term-prompt" class="text-emerald-400 shrink-0">${esc(OS.user)}@darkos:${pathToStr(_cwd)}$</span>
+              <input id="term-in" type="text" autocomplete="off" class="term-input mono text-xs" />
+            </div>
+          </div>`);
+        const out = body.querySelector('#term-out'), inp = body.querySelector('#term-in'), pr = body.querySelector('#term-prompt');
+        const hist = []; let hi = -1;
+        const updPrompt = () => { pr.textContent = `${OS.user}@darkos:${pathToStr(_cwd)}$`; };
+        const print = (t, c = 'text-zinc-300') => { const d = document.createElement('div'); d.className = c; d.textContent = t; out.appendChild(d); out.scrollTop = out.scrollHeight; };
+        const drawTree = (node, pref = '') => {
+          if (!node || node.type !== 'dir') return [];
+          const keys = Object.keys(node.children || {}).sort();
+          let lines = [];
+          keys.forEach((k, idx) => {
+            const last = idx === keys.length - 1;
+            const ch = node.children[k];
+            lines.push(pref + (last ? '└── ' : '├── ') + k + (ch.type === 'dir' ? '/' : ''));
+            if (ch.type === 'dir') lines = lines.concat(drawTree(ch, pref + (last ? '    ' : '│   ')));
+          });
+          return lines;
+        };
+        const exec = raw => {
+          const line = raw.trim(); if (!line) return;
+          hist.push(line); hi = hist.length;
+          print(`${OS.user}@darkos:${pathToStr(_cwd)}$ ${line}`, 'text-emerald-400');
+          const [cmd, ...rest] = line.split(/\s+/);
+          const a0 = rest[0] || '', a1 = rest[1] || '';
+          if (cmd === 'help') print('pwd, cd, ls, tree, find <q>, mkdir, rmdir, touch, cat, head, write <f> <txt>, cp <a> <b>, mv <a> <b>, rm, grep <w> <f>, open <f>, chrome [url], android [4.4|5.1|6.0], ps, history, uptime, whoami, date, uname, neofetch, clear');
+          else if (cmd === 'pwd') print(pathToStr(_cwd));
+          else if (cmd === 'cd') {
+            const p = a0 ? resolvePath(a0) : ['home'], n = getNode(p);
+            if (!n || n.type !== 'dir') print(`cd: ${a0}: No such directory`, 'text-red-400');
+            else { _cwd = p; updPrompt(); }
+          }
+          else if (cmd === 'ls') {
+            const n = getNode(a0 ? resolvePath(a0) : _cwd);
+            if (!n || n.type !== 'dir') return print('ls: not a directory', 'text-red-400');
+            print(Object.entries(n.children).sort().map(([k, v]) => v.type === 'dir' ? k + '/' : k).join('   ') || '(empty)');
+          }
+          else if (cmd === 'tree') {
+            const n = getNode(a0 ? resolvePath(a0) : _cwd);
+            if (!n || n.type !== 'dir') return print('tree: not a directory', 'text-red-400');
+            print(drawTree(n).join('\n') || '(empty)');
+          }
+          else if (cmd === 'find') {
+            const q = a0.toLowerCase();
+            print(listAllFiles().filter(f => f.toLowerCase().includes(q)).join('\n') || '(no matches)');
+          }
+          else if (cmd === 'mkdir') {
+            if (!a0) return print('usage: mkdir <dir>', 'text-red-400');
+            const p = resolvePath(a0), nm = p.pop(), par = getNode(p);
+            if (!par || par.type !== 'dir') return print('parent not found', 'text-red-400');
+            if (par.children[nm]) return print('already exists', 'text-red-400');
+            par.children[nm] = { type: 'dir', children: {} }; saveState(); print(`created dir ${nm}/`);
+          }
+          else if (cmd === 'rmdir') {
+            const p = resolvePath(a0), nm = p.pop(), par = getNode(p);
+            if (!par?.children[nm] || par.children[nm].type !== 'dir') return print('dir not found', 'text-red-400');
+            if (Object.keys(par.children[nm].children).length) return print('dir not empty', 'text-red-400');
+            delete par.children[nm]; saveState(); print(`removed ${nm}/`);
+          }
+          else if (cmd === 'touch') {
+            if (!a0) return print('usage: touch <file>', 'text-red-400');
+            const p = resolvePath(a0), nm = p.pop(), par = getNode(p);
+            if (!par || par.type !== 'dir') return print('parent not found', 'text-red-400');
+            par.children[nm] = par.children[nm] || { type: 'file', content: '' }; saveState(); print(`created ${nm}`);
+          }
+          else if (cmd === 'write') {
+            if (!a0) return print('usage: write <file> <text>', 'text-red-400');
+            const p = resolvePath(a0), nm = p.pop(), par = getNode(p);
+            if (!par || par.type !== 'dir') return print('parent not found', 'text-red-400');
+            par.children[nm] = { type: 'file', content: rest.slice(1).join(' ') }; saveState(); print(`saved ${nm}`);
+          }
+          else if (cmd === 'cat' || cmd === 'head') {
+            const n = getNode(resolvePath(a0));
+            if (!n || n.type !== 'file') return print('file not found', 'text-red-400');
+            print(cmd === 'head' ? n.content.split('\n').slice(0, 5).join('\n') : n.content, 'text-zinc-100');
+          }
+          else if (cmd === 'grep') {
+            const n = getNode(resolvePath(a1));
+            if (!a0 || !n || n.type !== 'file') return print('usage: grep <word> <file>', 'text-red-400');
+            print(n.content.split('\n').filter(l => l.includes(a0)).join('\n') || '(no match)');
+          }
+          else if (cmd === 'cp') {
+            const sn = getNode(resolvePath(a0));
+            const dp = resolvePath(a1), dnm = dp.pop(), dpar = getNode(dp);
+            if (!sn || sn.type !== 'file' || !dpar || dpar.type !== 'dir' || !dnm) return print('usage: cp <src> <dst>', 'text-red-400');
+            dpar.children[dnm] = { type: 'file', content: sn.content }; saveState(); print(`copied to ${dnm}`);
+          }
+          else if (cmd === 'mv') {
+            const sp = resolvePath(a0), snm = sp.pop(), spar = getNode(sp);
+            const dp = resolvePath(a1), dnm = dp.pop(), dpar = getNode(dp);
+            if (!spar?.children[snm] || !dpar || dpar.type !== 'dir' || !dnm) return print('usage: mv <src> <dst>', 'text-red-400');
+            dpar.children[dnm] = spar.children[snm]; delete spar.children[snm]; saveState(); print(`moved to ${dnm}`);
+          }
+          else if (cmd === 'rm') {
+            const p = resolvePath(a0), nm = p.pop(), par = getNode(p);
+            if (!par?.children[nm] || par.children[nm].type !== 'file') return print('file not found', 'text-red-400');
+            delete par.children[nm]; saveState(); print(`removed ${nm}`);
+          }
+          else if (cmd === 'open') { if (a0) openVfsFile(pathToStr(resolvePath(a0))); else print('usage: open <file>', 'text-red-400'); }
+          else if (cmd === 'chrome') openApp('chrome', a0 || undefined);
+          else if (cmd === 'android') openApp('android', a0 || '4.4');
+          else if (cmd === 'ps') print(Object.entries(_openWins).map(([k, w]) => `${k.padEnd(12)} ${w.minimized ? 'MIN' : 'RUN'}  ${w.title}`).join('\n') || '(none)');
+          else if (cmd === 'history') print(hist.map((h, i) => `${i + 1}  ${h}`).join('\n'));
+          else if (cmd === 'uptime') print(`${Math.floor((Date.now() - BOOT_TS) / 1000)}s`);
+          else if (cmd === 'echo') print(rest.join(' '));
+          else if (cmd === 'whoami') print(OS.user);
+          else if (cmd === 'date') print(new Date().toString());
+          else if (cmd === 'uname') print('DarkOS 0.3 isolated-vfs-sandbox');
+          else if (cmd === 'neofetch') print(`Dark OS v0.3\nUser: ${OS.user}\nCWD: ${pathToStr(_cwd)}\nFiles: ${countAllFiles()}\nWindows: ${Object.keys(_openWins).length}\nChrome Sandbox: ${OS.strictSandbox ? 'strict' : 'compat'}\nUptime: ${Math.floor((Date.now() - BOOT_TS) / 1000)}s`);
+          else if (cmd === 'clear') out.innerHTML = '';
+          else print(`darksh: command not found: ${cmd}`, 'text-red-400');
+        };
+        inp.addEventListener('keydown', e => {
+          if (e.key === 'Enter') { exec(inp.value); inp.value = ''; }
+          if (e.key === 'ArrowUp' && hist.length) { hi = Math.max(0, hi - 1); inp.value = hist[hi]; }
+          if (e.key === 'ArrowDown' && hist.length) { hi = Math.min(hist.length, hi + 1); inp.value = hist[hi] || ''; }
+        });
+        setTimeout(() => inp.focus(), 50);
+      }
+
+      // 4. FILES
+      else if (name === 'files') {
+        const body = createWindow('files', 'مدير الملفات', 500, 390, `
+          <div class="p-3 space-y-2.5 text-xs">
+            <div class="flex items-center gap-1.5">
+              <button type="button" id="fs-up" class="px-2.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-zinc-200">..</button>
+              <div id="fs-path" dir="ltr" class="flex-1 mono text-[11px] text-zinc-400 px-2.5 py-1.5 rounded-lg bg-zinc-950 border border-white/[0.07] truncate">/home</div>
+              <button type="button" id="fs-term" class="px-2.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-emerald-300 mono text-[10px]">&gt;_</button>
+            </div>
+            <div class="flex gap-1.5">
+              <input id="fs-new" type="text" placeholder="اسم ملف أو مجلد" class="flex-1 bg-zinc-950 border border-white/10 rounded-lg px-2.5 py-1.5 text-zinc-100" />
+              <button type="button" id="fs-addf" class="px-2.5 py-1.5 rounded-lg bg-zinc-100 text-zinc-950 font-semibold">ملف</button>
+              <button type="button" id="fs-addd" class="px-2.5 py-1.5 rounded-lg bg-white/[0.08] text-zinc-100 font-medium">مجلد</button>
+            </div>
+            <div id="fs-list" class="space-y-1.5"></div>
+          </div>`);
+        const drawFs = () => {
+          body.querySelector('#fs-path').textContent = pathToStr(_fsCurrentPath);
+          const dir = getNode(_fsCurrentPath) || OS.fs;
+          const entries = Object.entries(dir.children || {}).sort((a, b) => (a[1].type === b[1].type ? a[0].localeCompare(b[0]) : a[1].type === 'dir' ? -1 : 1));
+          body.querySelector('#fs-list').innerHTML = !entries.length
+            ? '<div class="text-zinc-500 text-center py-6">المجلد فارغ.</div>'
+            : entries.map(([k, v]) => `<div class="p-2.5 rounded-lg bg-[#16191f] border border-white/[0.06] flex items-center justify-between gap-2">
+              <span class="mono text-zinc-200 truncate" dir="ltr">${v.type === 'dir' ? '[DIR] ' : ''}${esc(k)}</span>
+              <div class="flex gap-1 shrink-0">
+                ${v.type === 'dir'
+                  ? `<button type="button" data-cd="${esc(k)}" class="px-2.5 py-1 rounded bg-white/[0.08] text-zinc-100">دخول</button>`
+                  : `<button type="button" data-open="${esc(k)}" class="px-2 py-1 rounded bg-white/[0.08] text-zinc-100">مفكرة</button>
+                     <button type="button" data-code="${esc(k)}" class="px-2 py-1 rounded bg-white/[0.08] text-cyan-300">كود</button>
+                     ${k.toLowerCase().endsWith('.html') ? `<button type="button" data-web="${esc(k)}" class="px-2 py-1 rounded bg-emerald-500/15 text-emerald-300">Chrome</button>` : ''}`}
+                <button type="button" data-del="${esc(k)}" class="px-2 py-1 rounded bg-white/[0.04] hover:bg-red-500/25 text-zinc-400">×</button>
+              </div>
+            </div>`).join('');
+          body.querySelectorAll('[data-cd]').forEach(b => b.onclick = () => { _fsCurrentPath.push(b.dataset.cd); drawFs(); });
+          body.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { closeWin('notes'); openApp('notes', [..._fsCurrentPath, b.dataset.open]); });
+          body.querySelectorAll('[data-code]').forEach(b => b.onclick = () => { closeWin('code'); openApp('code', [..._fsCurrentPath, b.dataset.code]); });
+          body.querySelectorAll('[data-web]').forEach(b => b.onclick = () => openApp('chrome', 'vfs://' + pathToStr([..._fsCurrentPath, b.dataset.web])));
+          body.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { delete dir.children[b.dataset.del]; saveState(); drawFs(); });
+        };
+        body.querySelector('#fs-up').onclick = () => { if (_fsCurrentPath.length) { _fsCurrentPath.pop(); drawFs(); } };
+        body.querySelector('#fs-term').onclick = () => { _cwd = [..._fsCurrentPath]; openApp('terminal'); };
+        body.querySelector('#fs-addf').onclick = () => {
+          const nm = (body.querySelector('#fs-new').value || '').trim(); if (!nm) return;
+          getNode(_fsCurrentPath).children[nm] = { type: 'file', content: '' }; saveState(); body.querySelector('#fs-new').value = ''; drawFs();
+        };
+        body.querySelector('#fs-addd').onclick = () => {
+          const nm = (body.querySelector('#fs-new').value || '').trim(); if (!nm) return;
+          getNode(_fsCurrentPath).children[nm] = { type: 'dir', children: {} }; saveState(); body.querySelector('#fs-new').value = ''; drawFs();
+        };
+        drawFs();
+      }
+
+      // 5. CODE EDITOR
+      else if (name === 'code') {
+        const parts = Array.isArray(arg) ? arg : ['home', 'hello.html'];
+        const fname = parts[parts.length - 1];
+        const par = getNode(parts.slice(0, -1)) || getNode(['home']);
+        const fileObj = par.children[fname] || (par.children[fname] = { type: 'file', content: '' });
+        const body = createWindow('code', `محرر الأكواد — ${fname}`, 640, 440, `
+          <div class="h-full flex flex-col p-2.5 gap-2 text-xs">
+            <div class="flex items-center justify-between gap-2">
+              <span class="mono text-zinc-400" dir="ltr">${esc(pathToStr(parts))}</span>
+              <div class="flex gap-1.5">
+                <button type="button" id="cd-web" class="px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-emerald-300 font-medium">فتح في Chrome</button>
+                <button type="button" id="cd-save" class="px-3 py-1 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] text-zinc-100 font-medium">حفظ</button>
+                <button type="button" id="cd-run" class="px-3 py-1 rounded-lg bg-emerald-500 text-zinc-950 font-bold">تشغيل</button>
+              </div>
+            </div>
+            <div class="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-2 min-h-0">
+              <textarea id="cd-area" dir="ltr" class="w-full h-full mono text-[11px] bg-zinc-950 border border-white/10 rounded-lg p-2.5 text-zinc-100 resize-none focus:outline-none"></textarea>
+              <iframe id="cd-prev" class="w-full h-full bg-[#09090b] rounded-lg border border-white/10" sandbox="allow-scripts"></iframe>
+            </div>
+          </div>`);
+        const area = body.querySelector('#cd-area'), prev = body.querySelector('#cd-prev');
+        area.value = fileObj.content || '';
+        const runCode = () => { fileObj.content = area.value; saveState(); prev.srcdoc = area.value; };
+        body.querySelector('#cd-save').onclick = () => { fileObj.content = area.value; saveState(); };
+        body.querySelector('#cd-run').onclick = runCode;
+        body.querySelector('#cd-web').onclick = () => { fileObj.content = area.value; saveState(); openApp('chrome', 'vfs://' + pathToStr(parts)); };
+        runCode();
+      }
+
+      // 6. NOTES
+      else if (name === 'notes') {
+        const parts = Array.isArray(arg) ? arg : ['home', 'readme.txt'];
+        const fname = parts[parts.length - 1];
+        const par = getNode(parts.slice(0, -1)) || getNode(['home']);
+        const fileObj = par.children[fname] || (par.children[fname] = { type: 'file', content: '' });
+        const body = createWindow('notes', `المفكرة — ${fname}`, 460, 360, `
+          <div class="h-full flex flex-col p-3 gap-2 text-xs">
+            <div class="flex items-center justify-between gap-2">
+              <span class="mono text-zinc-400" dir="ltr">${esc(pathToStr(parts))}</span>
+              <button type="button" id="nt-save" class="px-3 py-1 rounded-lg bg-emerald-500 text-zinc-950 font-bold">حفظ</button>
+            </div>
+            <textarea id="nt-area" class="flex-1 w-full bg-zinc-950 border border-white/10 rounded-lg p-2.5 text-zinc-100 leading-relaxed resize-none focus:outline-none"></textarea>
+            <div id="nt-st" class="text-[11px] text-emerald-400 h-4"></div>
+          </div>`);
+        const area = body.querySelector('#nt-area'); area.value = fileObj.content || '';
+        body.querySelector('#nt-save').onclick = () => {
+          fileObj.content = area.value; saveState();
+          body.querySelector('#nt-st').textContent = 'تم الحفظ.'; setTimeout(() => { body.querySelector('#nt-st').textContent = ''; }, 1600);
+        };
+      }
+
+      // 7. CALCULATOR
+      else if (name === 'calc') {
+        const body = createWindow('calc', 'الحاسبة', 280, 350, `
+          <div class="p-3 h-full flex flex-col gap-2">
+            <input id="c-disp" type="text" readonly dir="ltr" value="0" class="w-full bg-zinc-950 border border-white/10 rounded-lg px-3 py-3 text-right mono text-xl font-bold text-zinc-100" />
+            <div class="grid grid-cols-4 gap-1.5 flex-1 text-sm font-semibold">
+              ${['C','(',')','/','7','8','9','*','4','5','6','-','1','2','3','+','0','.','←','='].map(k => `<button type="button" data-k="${k}" class="rounded-lg ${k==='='?'bg-emerald-500 text-zinc-950 font-bold':'bg-white/[0.06] hover:bg-white/[0.12] text-zinc-100'}">${k}</button>`).join('')}
+            </div>
+          </div>`);
+        const disp = body.querySelector('#c-disp'); let expr = '';
+        body.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
+          const k = b.dataset.k;
+          if (k === 'C') expr = ''; else if (k === '←') expr = expr.slice(0, -1);
+          else if (k === '=') { try { expr = /^[0-9+\-*/().\s]+$/.test(expr) ? String(Function('return (' + expr + ')')()) : 'Err'; } catch { expr = 'Err'; } }
+          else expr += k; disp.value = expr || '0';
+        });
+      }
+
+      // 8. SNAKE
+      else if (name === 'snake') {
+        const body = createWindow('snake', 'الثعبان', 330, 395, `
+          <div class="p-3 flex flex-col items-center gap-2 text-xs">
+            <div class="text-zinc-300 font-medium">النقاط: <span id="ds-sc">0</span></div>
+            <canvas id="ds-cv" width="272" height="272" class="rounded-lg bg-zinc-950 border border-white/10"></canvas>
+            <div class="grid grid-cols-3 gap-1 w-32">
+              <div></div><button type="button" id="ds-u" class="py-1.5 rounded bg-white/[0.08]">▲</button><div></div>
+              <button type="button" id="ds-r" class="py-1.5 rounded bg-white/[0.08]">▶</button><button type="button" id="ds-d" class="py-1.5 rounded bg-white/[0.08]">▼</button><button type="button" id="ds-l" class="py-1.5 rounded bg-white/[0.08]">◀</button>
+            </div>
+          </div>`);
+        const ctx = body.querySelector('#ds-cv').getContext('2d'), N = 16, SZ = 17;
+        let sn = [{x:8,y:8}], dir = {x:1,y:0}, fd = {x:12,y:8}, sc = 0;
+        const setD = (x,y) => { if (x !== -dir.x || y !== -dir.y) dir = {x,y}; };
+        body.querySelector('#ds-u').onclick = () => setD(0,-1); body.querySelector('#ds-d').onclick = () => setD(0,1);
+        body.querySelector('#ds-l').onclick = () => setD(-1,0); body.querySelector('#ds-r').onclick = () => setD(1,0);
+        const onKey = e => { if (e.key==='ArrowUp') setD(0,-1); if (e.key==='ArrowDown') setD(0,1); if (e.key==='ArrowLeft') setD(-1,0); if (e.key==='ArrowRight') setD(1,0); };
+        window.addEventListener('keydown', onKey);
+        const timer = setInterval(() => {
+          const h = { x:(sn[0].x+dir.x+N)%N, y:(sn[0].y+dir.y+N)%N };
+          if (sn.some(s => s.x===h.x && s.y===h.y)) { sn = [{x:8,y:8}]; sc = 0; body.querySelector('#ds-sc').textContent = '0'; }
+          sn.unshift(h);
+          if (h.x===fd.x && h.y===fd.y) { sc++; body.querySelector('#ds-sc').textContent = sc; fd = { x:Math.floor(Math.random()*N), y:Math.floor(Math.random()*N) }; }
+          else sn.pop();
+          ctx.fillStyle = '#09090b'; ctx.fillRect(0,0,N*SZ,N*SZ);
+          ctx.fillStyle = '#f4f4f5'; ctx.fillRect(fd.x*SZ+3, fd.y*SZ+3, SZ-6, SZ-6);
+          sn.forEach((s,i) => { ctx.fillStyle = i===0 ? '#10b981' : '#059669'; ctx.fillRect(s.x*SZ+1, s.y*SZ+1, SZ-2, SZ-2); });
+        }, 140);
+        _openWins['snake'].cleanup = () => { clearInterval(timer); window.removeEventListener('keydown', onKey); };
+      }
+
+      // 9. SYSTEM MONITOR & PROCESS MANAGER
+      else if (name === 'monitor') {
+        const body = createWindow('monitor', 'مراقب النظام والعمليات', 460, 380, `
+          <div class="p-3 space-y-3 text-xs">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div class="p-2.5 rounded-lg bg-[#16191f] border border-white/[0.06]"><div class="text-[10px] text-zinc-500">مدة التشغيل</div><div id="mon-up" class="mono font-bold text-zinc-100 mt-0.5">0s</div></div>
+              <div class="p-2.5 rounded-lg bg-[#16191f] border border-white/[0.06]"><div class="text-[10px] text-zinc-500">الملفات</div><div class="mono font-bold text-zinc-100 mt-0.5">${countAllFiles()}</div></div>
+              <div class="p-2.5 rounded-lg bg-[#16191f] border border-white/[0.06]"><div class="text-[10px] text-zinc-500">العمليات</div><div id="mon-win" class="mono font-bold text-zinc-100 mt-0.5">0</div></div>
+              <div class="p-2.5 rounded-lg bg-[#16191f] border border-white/[0.06]"><div class="text-[10px] text-zinc-500">الإصدار</div><div class="mono font-bold text-emerald-400 mt-0.5">dark-0.3</div></div>
+            </div>
+            <div class="space-y-1.5">
+              <div class="text-[11px] text-zinc-400 font-medium">النوافذ والعمليات النشطة</div>
+              <div id="mon-procs" class="space-y-1.5"></div>
+            </div>
+            <div class="space-y-1.5 pt-2 border-t border-white/[0.07]">
+              <div class="text-[11px] text-zinc-400 font-medium">سجل الأخطاء (Live)</div>
+              <div id="mon-errs" class="p-2 rounded-lg bg-zinc-950 border border-white/[0.06] mono text-[10px] text-zinc-400 max-h-24 overflow-y-auto" dir="ltr">No runtime errors</div>
+            </div>
+          </div>`);
+        const drawMon = () => {
+          const u = body.querySelector('#mon-up'), w = body.querySelector('#mon-win'), p = body.querySelector('#mon-procs');
+          if (u) u.textContent = Math.floor((Date.now() - BOOT_TS) / 1000) + 's';
+          if (w) w.textContent = String(Object.keys(_openWins).length);
+          const er = body.querySelector('#mon-errs');
+          if (er) er.textContent = _osErrors.length ? _osErrors.join('\n') : 'No runtime errors';
+          if (p) {
+            p.innerHTML = Object.entries(_openWins).map(([k, v]) => `
+              <div class="p-2 rounded-lg bg-[#16191f] border border-white/[0.06] flex items-center justify-between gap-2">
+                <span class="text-zinc-200">${esc(v.title)} <span class="mono text-[10px] text-zinc-500">(${k})</span></span>
+                <button type="button" data-kill="${k}" class="px-2 py-0.5 rounded bg-red-500/15 hover:bg-red-500/30 text-red-300 text-[10px]">إنهاء</button>
+              </div>`).join('');
+            p.querySelectorAll('[data-kill]').forEach(b => b.onclick = () => { closeWin(b.dataset.kill); if (b.dataset.kill !== 'monitor') drawMon(); });
+          }
+        };
+        drawMon();
+        const t = setInterval(drawMon, 1000);
+        _openWins['monitor'].cleanup = () => clearInterval(t);
+      }
+
+      // 9.5 DARK STORE (install built-in mini apps & custom URL/VFS apps)
+      else if (name === 'store') {
+        const body = createWindow('store', 'متجر التطبيقات (Dark Store)', 560, 440, `
+          <div class="p-3.5 space-y-4 text-xs">
+            <div class="space-y-2">
+              <div class="font-bold text-zinc-100">تطبيقات أوفلاين جاهزة للتثبيت</div>
+              <div id="st-cat" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+            </div>
+            <div class="p-3 rounded-xl bg-white/[0.04] border border-white/[0.08] space-y-2">
+              <div class="font-bold text-zinc-100">تثبيت تطبيق أو موقع مخصص داخل Dark OS</div>
+              <input id="cu-name" type="text" placeholder="اسم التطبيق (مثال: ويكيبيديا)" class="w-full bg-zinc-950 border border-white/10 rounded-lg px-2.5 py-1.5 text-zinc-100" />
+              <input id="cu-url" type="text" dir="ltr" placeholder="https://ar.wikipedia.org أو vfs:///home/hello.html" class="w-full bg-zinc-950 border border-white/10 rounded-lg px-2.5 py-1.5 text-zinc-100 mono text-[11px]" />
+              <button type="button" id="cu-add" class="w-full py-2 rounded-lg bg-emerald-500 text-zinc-950 font-bold">تثبيت على سطح المكتب</button>
+            </div>
+            <div class="space-y-2">
+              <div class="font-bold text-zinc-300">التطبيقات المثبّتة</div>
+              <div id="st-inst" class="space-y-1.5"></div>
+            </div>
+          </div>`);
+        const drawStore = () => {
+          OS.installedApps = OS.installedApps || [];
+          body.querySelector('#st-cat').innerHTML = STORE_CATALOG.map(it => {
+            const done = OS.installedApps.some(x => x.id === it.id);
+            return `<div class="p-3 rounded-xl bg-[#16191f] border border-white/[0.07] flex flex-col justify-between gap-2">
+              <div><div class="font-semibold ${it.color}">${it.label}</div><div class="text-[11px] text-zinc-400 mt-0.5">${it.desc}</div></div>
+              ${done
+                ? `<button type="button" data-run="${it.id}" class="py-1.5 rounded-lg bg-white/[0.1] text-zinc-100 font-medium">فتح</button>`
+                : `<button type="button" data-ins="${it.id}" class="py-1.5 rounded-lg bg-emerald-500 text-zinc-950 font-bold">تثبيت</button>`}
+            </div>`;
+          }).join('');
+          body.querySelector('#st-inst').innerHTML = !OS.installedApps.length
+            ? '<div class="text-zinc-500 text-center py-3">لم تقم بتثبيت تطبيقات إضافية بعد.</div>'
+            : OS.installedApps.map(x => `<div class="p-2.5 rounded-lg bg-[#16191f] border border-white/[0.06] flex items-center justify-between gap-2">
+                <div class="truncate"><span class="text-zinc-100 font-medium">${esc(x.label)}</span>${x.url ? `<span class="mono text-[10px] text-zinc-500 mr-2" dir="ltr">${esc(x.url)}</span>` : ''}</div>
+                <div class="flex gap-1 shrink-0">
+                  <button type="button" data-run="${esc(x.id)}" class="px-2.5 py-1 rounded bg-white/[0.08] text-zinc-100">فتح</button>
+                  <button type="button" data-un="${esc(x.id)}" class="px-2.5 py-1 rounded bg-red-500/15 text-red-300">حذف</button>
+                </div>
+              </div>`).join('');
+          body.querySelectorAll('[data-ins]').forEach(b => b.onclick = () => {
+            const it = STORE_CATALOG.find(x => x.id === b.dataset.ins);
+            if (!it) return;
+            OS.installedApps.push({ id: it.id, label: it.label, color: it.color, builtin: true });
+            saveState(); renderDesktopAndStart(); drawStore(); osToast(`تم تثبيت ${it.label}`);
+          });
+          body.querySelectorAll('[data-run]').forEach(b => b.onclick = () => openAnyApp(b.dataset.run));
+          body.querySelectorAll('[data-un]').forEach(b => b.onclick = () => {
+            OS.installedApps = OS.installedApps.filter(x => x.id !== b.dataset.un);
+            saveState(); renderDesktopAndStart(); drawStore();
+          });
+        };
+        body.querySelector('#cu-add').onclick = () => {
+          const nm = body.querySelector('#cu-name').value.trim();
+          const url = body.querySelector('#cu-url').value.trim();
+          if (!nm || !url) return osToast('اكتب اسم التطبيق والرابط.');
+          OS.installedApps = OS.installedApps || [];
+          OS.installedApps.push({ id: 'app_' + Date.now(), label: nm, url, color: 'text-emerald-300' });
+          saveState(); renderDesktopAndStart(); drawStore();
+          body.querySelector('#cu-name').value = ''; body.querySelector('#cu-url').value = '';
+          osToast(`تم تثبيت ${nm} على سطح المكتب.`);
+        };
+        drawStore();
+      }
+
+      // 9.6 STORE BUILT-IN: PAINT
+      else if (name === 'paint') {
+        const body = createWindow('paint', 'الرسام', 500, 420, `
+          <div class="h-full flex flex-col p-2.5 gap-2 text-xs">
+            <div class="flex items-center gap-2">
+              <input id="pt-col" type="color" value="#10b981" class="w-8 h-7 rounded bg-transparent border border-white/10" />
+              <input id="pt-sz" type="range" min="2" max="18" value="4" class="w-24 accent-emerald-500" />
+              <button type="button" id="pt-clr" class="px-2.5 py-1 rounded bg-white/[0.08] text-zinc-200">مسح</button>
+              <button type="button" id="pt-dl" class="px-2.5 py-1 rounded bg-emerald-500 text-zinc-950 font-bold mr-auto">حفظ PNG</button>
+            </div>
+            <canvas id="pt-cv" width="460" height="320" class="w-full flex-1 bg-zinc-950 rounded-lg border border-white/10 touch-none"></canvas>
+          </div>`);
+        const cv = body.querySelector('#pt-cv'), ctx = cv.getContext('2d');
+        ctx.fillStyle = '#09090b'; ctx.fillRect(0, 0, cv.width, cv.height);
+        let draw = false;
+        const pt = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * (cv.width / r.width), y: (e.clientY - r.top) * (cv.height / r.height) }; };
+        cv.addEventListener('pointerdown', e => { draw = true; const p = pt(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); });
+        cv.addEventListener('pointermove', e => { if (!draw) return; const p = pt(e); ctx.strokeStyle = body.querySelector('#pt-col').value; ctx.lineWidth = Number(body.querySelector('#pt-sz').value); ctx.lineCap = 'round'; ctx.lineTo(p.x, p.y); ctx.stroke(); });
+        cv.addEventListener('pointerup', () => draw = false);
+        body.querySelector('#pt-clr').onclick = () => { ctx.fillStyle = '#09090b'; ctx.fillRect(0, 0, cv.width, cv.height); };
+        body.querySelector('#pt-dl').onclick = () => { const a = document.createElement('a'); a.download = 'darkos-art.png'; a.href = cv.toDataURL(); a.click(); };
+      }
+
+      // 9.7 STORE BUILT-IN: TIMER
+      else if (name === 'timer') {
+        const body = createWindow('timer', 'المؤقت والكرونوميتر', 300, 260, `
+          <div class="h-full p-4 flex flex-col items-center justify-center gap-4 text-xs">
+            <div id="tm-disp" class="mono text-3xl font-bold text-emerald-400">00:00.0</div>
+            <div class="flex gap-2">
+              <button type="button" id="tm-start" class="px-4 py-2 rounded-lg bg-emerald-500 text-zinc-950 font-bold">تشغيل</button>
+              <button type="button" id="tm-stop" class="px-4 py-2 rounded-lg bg-white/[0.08] text-zinc-200">إيقاف</button>
+              <button type="button" id="tm-rst" class="px-4 py-2 rounded-lg bg-white/[0.05] text-zinc-400">تصفير</button>
+            </div>
+          </div>`);
+        let ms = 0, run = false, iv = null;
+        const fmt = () => { const m = Math.floor(ms/60000), s = Math.floor((ms%60000)/1000), d = Math.floor((ms%1000)/100); body.querySelector('#tm-disp').textContent = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}.${d}`; };
+        body.querySelector('#tm-start').onclick = () => { if (run) return; run = true; iv = setInterval(() => { ms += 100; fmt(); }, 100); };
+        body.querySelector('#tm-stop').onclick = () => { run = false; clearInterval(iv); };
+        body.querySelector('#tm-rst').onclick = () => { run = false; clearInterval(iv); ms = 0; fmt(); };
+        _openWins['timer'].cleanup = () => clearInterval(iv);
+      }
+
+      // 9.8 STORE BUILT-IN: 2048
+      else if (name === 'g2048') {
+        const body = createWindow('g2048', '2048', 320, 390, `
+          <div class="p-3 flex flex-col items-center gap-2.5 text-xs">
+            <div class="flex items-center justify-between w-full"><span>النقاط: <b id="g2-sc">0</b></span><button type="button" id="g2-rst" class="px-2.5 py-1 rounded bg-white/[0.08]">جديد</button></div>
+            <div id="g2-grid" class="grid grid-cols-4 gap-1.5 w-64 h-64 bg-zinc-950 p-1.5 rounded-xl border border-white/10"></div>
+            <div class="grid grid-cols-3 gap-1 w-32">
+              <div></div><button type="button" id="g2-u" class="py-1.5 rounded bg-white/[0.08]">▲</button><div></div>
+              <button type="button" id="g2-r" class="py-1.5 rounded bg-white/[0.08]">▶</button><button type="button" id="g2-d" class="py-1.5 rounded bg-white/[0.08]">▼</button><button type="button" id="g2-l" class="py-1.5 rounded bg-white/[0.08]">◀</button>
+            </div>
+          </div>`);
+        let g = [], sc = 0;
+        const add = () => { const e = []; g.forEach((v, i) => { if (!v) e.push(i); }); if (e.length) g[e[Math.floor(Math.random()*e.length)]] = Math.random() < 0.9 ? 2 : 4; };
+        const draw = () => {
+          body.querySelector('#g2-sc').textContent = sc;
+          body.querySelector('#g2-grid').innerHTML = g.map(v => `<div class="rounded-lg flex items-center justify-center mono font-bold text-sm ${v ? (v >= 64 ? 'bg-emerald-500 text-zinc-950' : 'bg-white/[0.12] text-zinc-100') : 'bg-white/[0.03]'}">${v || ''}</div>`).join('');
+        };
+        const slide = row => {
+          const r = row.filter(Boolean), out = [];
+          for (let i = 0; i < r.length; i++) { if (r[i] === r[i+1]) { out.push(r[i]*2); sc += r[i]*2; i++; } else out.push(r[i]); }
+          while (out.length < 4) out.push(0); return out;
+        };
+        const move = dir => {
+          const prev = g.join(',');
+          for (let i = 0; i < 4; i++) {
+            let line = [];
+            for (let j = 0; j < 4; j++) line.push(dir === 'l' ? g[i*4+j] : dir === 'r' ? g[i*4+(3-j)] : dir === 'u' ? g[j*4+i] : g[(3-j)*4+i]);
+            line = slide(line);
+            for (let j = 0; j < 4; j++) { const idx = dir === 'l' ? i*4+j : dir === 'r' ? i*4+(3-j) : dir === 'u' ? j*4+i : (3-j)*4+i; g[idx] = line[j]; }
+          }
+          if (g.join(',') !== prev) { add(); draw(); }
+        };
+        const reset = () => { g = Array(16).fill(0); sc = 0; add(); add(); draw(); };
+        body.querySelector('#g2-u').onclick = () => move('u'); body.querySelector('#g2-d').onclick = () => move('d');
+        body.querySelector('#g2-l').onclick = () => move('l'); body.querySelector('#g2-r').onclick = () => move('r');
+        body.querySelector('#g2-rst').onclick = reset;
+        reset();
+      }
+
+      // 10. SETTINGS
+      else if (name === 'settings') {
+        const body = createWindow('settings', 'الإعدادات', 380, 380, `
+          <div class="p-3 space-y-4 text-xs">
+            <div class="space-y-1.5">
+              <label class="text-zinc-400 block">اسم المستخدم في الطرفية</label>
+              <div class="flex gap-1.5">
+                <input id="st-user" type="text" value="${esc(OS.user)}" class="flex-1 bg-zinc-950 border border-white/10 rounded-lg px-2.5 py-1.5 text-zinc-100 mono" />
+                <button type="button" id="st-save" class="px-3 py-1.5 rounded-lg bg-zinc-100 text-zinc-950 font-semibold">حفظ</button>
+              </div>
+            </div>
+            <div class="space-y-1.5">
+              <div class="text-zinc-400">خلفية سطح المكتب</div>
+              <div class="grid grid-cols-2 gap-1.5">
+                <button type="button" data-w="wall-default" class="p-2 rounded-lg bg-white/[0.06] hover:bg-white/[0.12]">داكن ناعم</button>
+                <button type="button" data-w="wall-grid" class="p-2 rounded-lg bg-white/[0.06] hover:bg-white/[0.12]">شبكة هندسية</button>
+                <button type="button" data-w="wall-slate" class="p-2 rounded-lg bg-white/[0.06] hover:bg-white/[0.12]">رمادي أزرق</button>
+                <button type="button" data-w="wall-forest" class="p-2 rounded-lg bg-white/[0.06] hover:bg-white/[0.12]">أخضر داكن</button>
+                <button type="button" data-w="wall-carbon" class="p-2 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] col-span-2">كاربون هادئ</button>
+              </div>
+            </div>
+            <label class="p-2.5 rounded-lg bg-white/[0.04] border border-white/[0.07] flex items-center justify-between cursor-pointer">
+              <div>
+                <div class="font-medium text-zinc-100">عزل Chrome الصارم</div>
+                <div class="text-[10px] text-zinc-400">يمنع المواقع الخارجية من الوصول لتخزين Dark OS</div>
+              </div>
+              <input id="st-strict" type="checkbox" ${OS.strictSandbox ? 'checked' : ''} class="accent-emerald-500 w-4 h-4" />
+            </label>
+            <div class="pt-2 border-t border-white/[0.08]">
+              <button type="button" id="st-reset" class="w-full py-2 rounded-lg bg-red-500/15 hover:bg-red-500/25 text-red-300 font-medium">إعادة ضبط Dark OS</button>
+            </div>
+          </div>`);
+        body.querySelector('#st-save').onclick = () => { OS.user = (body.querySelector('#st-user').value || 'user').trim().replace(/\s+/g, '_') || 'user'; saveState(); applyWall(); };
+        body.querySelector('#st-strict').onchange = e => { OS.strictSandbox = e.target.checked; saveState(); syncQuickPanel(); };
+        body.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { OS.wall = b.dataset.w; saveState(); applyWall(); });
+        body.querySelector('#st-reset').onclick = () => { OS = JSON.parse(JSON.stringify(DEFAULT_STATE)); _cwd = ['home']; _fsCurrentPath = ['home']; saveState(); applyWall(); };
+      }
+    };
+  </script>
+
+<!-- ==================== v9.3 DARK OS LINUX & x86 VM HUB (FIXED POSITION — CLEAN </body>) ==================== -->
+<div id="dark-v86-modal" class="fixed inset-0 z-[9999] hidden bg-black/95 flex-col p-2.5 sm:p-4" dir="rtl">
+  <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/10 text-xs">
+    <div class="font-bold text-emerald-300 flex items-center gap-1.5">
+      <span>🐧 مشغّل Linux وWindows وأنظمة x86 الحقيقي (v86)</span>
+      <span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-[10px]">v0.5</span>
+    </div>
+    <div class="flex flex-wrap items-center gap-1.5">
+      <select id="v86-ram" class="bg-zinc-900 border border-white/15 rounded-lg px-2 py-1 text-white text-[11px]">
+        <option value="64">64 MB RAM</option>
+        <option value="128">128 MB RAM</option>
+        <option value="256" selected>256 MB RAM</option>
+        <option value="512">512 MB RAM</option>
+      </select>
+      <button type="button" onclick="window.bootDarkOsPreset('linux')" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold">🐧 Linux 4</button>
+      <button type="button" onclick="window.bootDarkOsPreset('buildroot')" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold">⚡ Buildroot Linux</button>
+      <button type="button" onclick="window.bootDarkOsPreset('freedos')" class="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold">💾 FreeDOS</button>
+      <label class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer">
+        📂 ملف .iso / .img (Win95/98/Alpine/TinyCore)
+        <input type="file" accept=".iso,.img,.bin" class="hidden" onchange="window.bootDarkOsV86(event)">
+      </label>
+      <button type="button" onclick="window.closeDarkOsV86()" class="px-3 py-1 rounded-lg bg-zinc-200 text-zinc-950 font-bold">إغلاق</button>
+    </div>
+  </div>
+
+  <div class="flex flex-wrap items-center justify-between gap-2 py-1.5 text-[11px]">
+    <div id="v86-status" class="text-amber-200 font-medium">جاهز! اختر نظام فوري أو حمّل ملف .iso/.img الخاص بك. (Windows 10/11 وAndroid 6+ تقيلة جداً بدون GPU في المتصفح — الأفضل Linux خفيف أو Windows 95/98.)</div>
+    <div class="flex flex-wrap items-center gap-1 shrink-0">
+      <button type="button" onclick="window.v86Action('pause')" class="px-2 py-1 rounded bg-white/10 hover:bg-white/20 text-zinc-100">⏸ إيقاف</button>
+      <button type="button" onclick="window.v86Action('run')" class="px-2 py-1 rounded bg-white/10 hover:bg-white/20 text-zinc-100">▶ استكمال</button>
+      <button type="button" onclick="window.v86Action('restart')" class="px-2 py-1 rounded bg-white/10 hover:bg-white/20 text-zinc-100">↺ إعادة</button>
+      <button type="button" onclick="window.v86Action('cad')" class="px-2 py-1 rounded bg-white/10 hover:bg-white/20 text-zinc-100">Ctrl+Alt+Del</button>
+      <button type="button" onclick="window.v86Action('full')" class="px-2 py-1 rounded bg-white/10 hover:bg-white/20 text-zinc-100">⛶</button>
+    </div>
+  </div>
+
+  <div id="v86-screen" class="flex-1 w-full bg-black border border-white/10 rounded-xl overflow-hidden flex items-center justify-center">
+    <div style="white-space:pre;font:14px monospace;line-height:14px;color:#e4e4e7"></div>
+    <canvas style="display:none;max-width:100%;max-height:100%"></canvas>
+  </div>
+</div>
+<button type="button" onclick="document.getElementById('dark-v86-modal').classList.remove('hidden');document.getElementById('dark-v86-modal').classList.add('flex');" class="fixed bottom-16 left-4 z-[900] px-3 py-2 rounded-xl bg-emerald-600/95 hover:bg-emerald-500 text-white text-[11px] font-bold shadow-xl border border-emerald-300/40">🐧 تشغيل Linux / ISO (v86)</button>
+<script>
+  window._v86Instance = null;
+  function loadV86Script(cb) {
+    const st = document.getElementById('v86-status');
+    if (typeof window.V86Starter === 'function') { cb(); return; }
+    if (st) st.textContent = '⏳ جاري تحميل نواة v86 WebAssembly...';
+    const sc = document.createElement('script');
+    sc.src = 'https://copy.sh/v86/build/libv86.js';
+    sc.onload = cb;
+    sc.onerror = () => { if (st) st.textContent = '⚠ تعذر تحميل نواة v86 (تأكد من الاتصال بالإنترنت ويفضّل فتحه من GitHub Pages).'; };
+    document.body.appendChild(sc);
+  }
+  function baseV86Opts(ramMb) {
+    return {
+      wasm_path: 'https://copy.sh/v86/build/v86.wasm',
+      memory_size: ramMb * 1024 * 1024,
+      vga_memory_size: 8 * 1024 * 1024,
+      screen_container: document.getElementById('v86-screen'),
+      bios: { url: 'https://copy.sh/v86/bios/seabios.bin' },
+      vga_bios: { url: 'https://copy.sh/v86/bios/vgabios.bin' },
+      autostart: true
+    };
+  }
+  window.closeDarkOsV86 = function() {
+    try { if (window._v86Instance && window._v86Instance.destroy) window._v86Instance.destroy(); } catch (e) {}
+    window._v86Instance = null;
+    const m = document.getElementById('dark-v86-modal');
+    if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
+  };
+  window.v86Action = function(act) {
+    const vm = window._v86Instance;
+    if (act === 'full') {
+      const el = document.getElementById('v86-screen');
+      if (document.fullscreenElement) document.exitFullscreen();
+      else if (el && el.requestFullscreen) el.requestFullscreen();
+      return;
+    }
+    if (!vm) return;
+    try {
+      if (act === 'pause' && vm.stop) vm.stop();
+      if (act === 'run' && vm.run) vm.run();
+      if (act === 'restart' && vm.restart) vm.restart();
+      if (act === 'cad' && vm.keyboard_send_scancodes) vm.keyboard_send_scancodes([0x1d, 0x38, 0x53, 0xd3, 0xb8, 0x9d]);
+    } catch (e) {}
+  };
+  window.bootDarkOsPreset = function(kind) {
+    const st = document.getElementById('v86-status');
+    const ramMb = Number((document.getElementById('v86-ram') || {}).value || 256);
+    loadV86Script(() => {
+      try {
+        if (window._v86Instance && window._v86Instance.destroy) window._v86Instance.destroy();
+        const opts = baseV86Opts(ramMb);
+        if (kind === 'linux') {
+          opts.cdrom = { url: 'https://copy.sh/v86/images/linux4.iso', async: true, size: 6047744 };
+          if (st) st.textContent = '✓ جاري إقلاع Linux 4 (شل حقيقي ~6 MB)...';
+        } else if (kind === 'buildroot') {
+          opts.bzimage = { url: 'https://copy.sh/v86/images/buildroot-bzimage.bin' };
+          opts.cmdline = 'tsc=reliable mitigations=off random.trust_cpu=on';
+          if (st) st.textContent = '✓ جاري إقلاع Buildroot Linux السريع...';
+        } else {
+          opts.fda = { url: 'https://copy.sh/v86/images/freedos722.img', async: true, size: 737280 };
+          if (st) st.textContent = '✓ جاري إقلاع FreeDOS...';
+        }
+        window._v86Instance = new window.V86Starter(opts);
+      } catch (e) {
+        if (st) st.textContent = '⚠ خطأ أثناء الإقلاع: ' + (e.message || e);
+      }
+    });
+  };
+  window.bootDarkOsV86 = function(ev) {
+    const f = ev.target.files && ev.target.files[0];
+    ev.target.value = '';
+    if (!f) return;
+    const st = document.getElementById('v86-status');
+    const ramMb = Number((document.getElementById('v86-ram') || {}).value || 256);
+    loadV86Script(() => {
+      try {
+        if (window._v86Instance && window._v86Instance.destroy) window._v86Instance.destroy();
+        const opts = baseV86Opts(ramMb);
+        if (/\.img$/i.test(f.name)) opts.fda = { buffer: f };
+        else opts.cdrom = { buffer: f };
+        window._v86Instance = new window.V86Starter(opts);
+        if (st) st.textContent = '✓ جاري إقلاع: ' + f.name + ' (' + ramMb + ' MB RAM)...';
+      } catch (e) {
+        if (st) st.textContent = '⚠ تعذر تشغيل v86: ' + (e.message || e);
+      }
+    });
+  };
+</script>
+
+
+<!-- ==================== v9.6 DARK OS v1.0 PRO: TASKBAR, MULTITASKER, AI, EDITOR, BOOK, UNIVERSAL VIEWER & EXIT DIALOG ==================== -->
+<style>
+  #dos-pro-taskbar { position:fixed; bottom:0; left:0; right:0; z-index:950; background:rgba(9,9,11,0.94); backdrop-filter:blur(14px); border-top:1px solid rgba(255,255,255,0.12); display:flex; align-items:center; justify-content:space-between; padding:6px 10px; gap:6px; }
+  .dos-pro-win { position:fixed; top:56px; right:14px; width:min(520px,94vw); max-height:78vh; z-index:960; background:#0c0d11; border:1px solid rgba(16,185,129,0.4); border-radius:18px; box-shadow:0 24px 60px rgba(0,0,0,0.75); display:flex; flex-direction:column; overflow:hidden; }
+  .dos-pro-win.minimized { display:none !important; }
+</style>
+
+<!-- Dedicated OS Navigation Bar (Back / Home / Background Tasks / RAM / Exit) -->
+<div id="dos-pro-taskbar" dir="rtl">
+  <div class="flex items-center gap-1.5 flex-wrap">
+    <button type="button" onclick="window.dosProToggleApp('hub')" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold">⚡ القائمة</button>
+    <button type="button" onclick="window.dosProBack()" class="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-zinc-100 text-xs font-bold">◀ رجوع</button>
+    <button type="button" onclick="window.dosProHome()" class="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-zinc-100 text-xs font-bold">⌂ الرئيسية</button>
+    <button type="button" onclick="window.dosProToggleTasks()" class="px-2.5 py-1.5 rounded-xl bg-sky-600/30 hover:bg-sky-600/50 border border-sky-400/40 text-sky-100 text-xs font-bold">⧉ بالخلفية (<span id="dos-bg-count">0</span>)</button>
+  </div>
+  <div class="flex items-center gap-1.5">
+    <span id="dos-ram-live" class="hidden sm:inline px-2 py-1 rounded-lg bg-white/5 text-[10px] font-mono text-zinc-300">RAM</span>
+    <select id="dos-ram-cap" onchange="window.dosSaveRamCap()" class="bg-zinc-900 border border-white/15 rounded-lg px-1.5 py-1 text-[10px] text-amber-200 font-bold" title="حد الرام للتطبيق">
+      <option value="256">256MB</option>
+      <option value="512">512MB</option>
+      <option value="1024" selected>1GB</option>
+      <option value="2048">2GB</option>
+    </select>
+    <button type="button" onclick="window.dosAskExit()" class="px-2.5 py-1.5 rounded-xl bg-rose-600/30 hover:bg-rose-600/55 border border-rose-400/45 text-rose-100 text-xs font-extrabold">⏻ خروج</button>
+  </div>
+</div>
+
+<!-- Background / Running Tasks Switcher Drawer -->
+<div id="dos-tasks-drawer" class="fixed bottom-14 left-3 right-3 sm:left-auto sm:right-4 sm:w-80 z-[975] hidden rounded-2xl bg-zinc-950/98 border border-sky-400/40 p-3 space-y-2 shadow-2xl text-xs" dir="rtl">
+  <div class="flex items-center justify-between font-extrabold text-sky-200 border-b border-white/10 pb-1.5">
+    <span>⧉ التطبيقات الشغالة في الخلفية</span>
+    <button type="button" onclick="document.getElementById('dos-tasks-drawer').classList.add('hidden')" class="px-1.5 text-zinc-400 hover:text-white">✕</button>
+  </div>
+  <div id="dos-tasks-list" class="space-y-1.5 max-h-56 overflow-y-auto"></div>
+</div>
+
+<!-- HUB / LAUNCHER WINDOW -->
+<div id="dwin-hub" class="dos-pro-win minimized" dir="rtl">
+  <div class="px-3.5 py-2.5 bg-zinc-900 border-b border-white/10 flex items-center justify-between">
+    <span class="font-extrabold text-emerald-300 text-xs">⚡ Dark OS v1.0 PRO — كل التطبيقات والأدوات</span>
+    <div class="flex gap-1"><button type="button" onclick="window.dosMinApp('hub')" class="px-2 py-0.5 rounded bg-white/10 text-xs">_</button><button type="button" onclick="window.dosCloseApp('hub')" class="px-2 py-0.5 rounded bg-rose-500/30 text-xs">✕</button></div>
+  </div>
+  <div class="p-3 overflow-y-auto space-y-3 text-xs">
+    <div class="grid grid-cols-3 gap-2 font-bold text-center text-[10.5px]">
+      <button type="button" onclick="window.dosProOpenApp('files')" class="p-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/30 border border-amber-400/30 text-amber-100">📂 فاتح الملفات</button>
+      <button type="button" onclick="window.dosProOpenApp('media')" class="p-2.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/30 border border-sky-400/30 text-sky-100">🎬 فيديو وموسيقى</button>
+      <button type="button" onclick="window.dosProOpenApp('yt')" class="p-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/30 border border-rose-400/30 text-rose-100">▶ يوتيوب</button>
+      <button type="button" onclick="window.dosProOpenApp('editor')" class="p-2.5 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/30 border border-indigo-400/30 text-indigo-100">📝 محرر برمجة</button>
+      <button type="button" onclick="window.dosProOpenApp('book')" class="p-2.5 rounded-xl bg-purple-500/15 hover:bg-purple-500/30 border border-purple-400/30 text-purple-100">📚 كتاب برمجة</button>
+      <button type="button" onclick="window.dosProOpenApp('ai')" class="p-2.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/40 text-emerald-100">🤖 Dark OS AI</button>
+      <a href="emulator_hub.html" class="p-2.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/30 border border-cyan-400/30 text-cyan-100">🎮 المحاكيات (23)</a>
+      <a href="html5_arcade.html" class="p-2.5 rounded-xl bg-pink-500/15 hover:bg-pink-500/30 border border-pink-400/30 text-pink-100">🕹️ صالة الألعاب</a>
+      <a href="android_launcher.html" class="p-2.5 rounded-xl bg-slate-700/40 hover:bg-slate-600/50 border border-white/15 text-white">📱 لانشر التطبيقات</a>
+    </div>
+    <div class="p-2.5 rounded-xl bg-white/[0.04] border border-white/10 space-y-1.5">
+      <div class="font-bold text-zinc-200 text-[11px]">🖼️ تغيير خلفية Dark OS:</div>
+      <div class="grid grid-cols-4 gap-1 text-[10px] font-bold">
+        <button type="button" onclick="window.setDosBg('radial-gradient(circle at 20% 20%,#064e3b,#09090b 65%)')" class="py-1.5 rounded bg-emerald-950 border border-emerald-500/40 text-emerald-100">زمردي</button>
+        <button type="button" onclick="window.setDosBg('radial-gradient(circle at 80% 10%,#1e3a8a,#09090b 65%)')" class="py-1.5 rounded bg-blue-950 border border-blue-500/40 text-blue-100">أزرق</button>
+        <button type="button" onclick="window.setDosBg('radial-gradient(circle at 50% 0%,#4c1d95,#09090b 70%)')" class="py-1.5 rounded bg-purple-950 border border-purple-500/40 text-purple-100">بنفسجي</button>
+        <label class="py-1.5 rounded bg-zinc-800 border border-white/20 text-white text-center cursor-pointer">صورة +<input type="file" accept="image/*" class="hidden" onchange="window.uploadDosBg(event)"></label>
+      </div>
+    </div>
+    <div class="grid grid-cols-2 gap-1.5 text-[10.5px] font-bold">
+      <a href="intent://#Intent;package=org.ppsspp.ppsspp;end" class="py-2 rounded-xl bg-sky-600/25 border border-sky-400/35 text-center text-sky-100">فتح PPSSPP الخارجي</a>
+      <a href="intent://#Intent;package=com.github.stenzek.duckstation;end" class="py-2 rounded-xl bg-indigo-600/25 border border-indigo-400/35 text-center text-indigo-100">فتح DuckStation الخارجي</a>
+    </div>
+  </div>
+</div>
+
+<!-- UNIVERSAL FILE VIEWER -->
+<div id="dwin-files" class="dos-pro-win minimized" dir="rtl">
+  <div class="px-3.5 py-2.5 bg-zinc-900 border-b border-white/10 flex items-center justify-between">
+    <span class="font-extrabold text-amber-300 text-xs">📂 فاتح الملفات الشامل (صور / فيديو / صوت / PDF / كود / نص)</span>
+    <div class="flex gap-1"><button type="button" onclick="window.dosMinApp('files')" class="px-2 py-0.5 rounded bg-white/10 text-xs">_</button><button type="button" onclick="window.dosCloseApp('files')" class="px-2 py-0.5 rounded bg-rose-500/30 text-xs">✕</button></div>
+  </div>
+  <div class="p-3 overflow-y-auto space-y-2.5 text-xs">
+    <label class="block text-center py-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-dashed border-amber-400/50 text-amber-100 font-bold cursor-pointer">
+      + اختر أي ملف لفتحه فوراً
+      <input type="file" class="hidden" onchange="window.dosOpenAnyFile(event)">
+    </label>
+    <div id="dos-file-meta" class="text-[10.5px] text-zinc-300 text-center"></div>
+    <div id="dos-file-view" class="rounded-xl bg-black/50 border border-white/10 p-2 min-h-[160px] flex items-center justify-center overflow-auto"></div>
+  </div>
+</div>
+
+<!-- MEDIA & MUSIC PLAYER (audio continues when minimized!) -->
+<div id="dwin-media" class="dos-pro-win minimized" dir="rtl">
+  <div class="px-3.5 py-2.5 bg-zinc-900 border-b border-white/10 flex items-center justify-between">
+    <span class="font-extrabold text-sky-300 text-xs">🎬 مشغّل الفيديو والموسيقى (يستمر بالخلفية عند الإخفاء)</span>
+    <div class="flex gap-1"><button type="button" onclick="window.dosMinApp('media')" class="px-2 py-0.5 rounded bg-white/10 text-xs" title="إخفاء مع استمرار الصوت">_</button><button type="button" onclick="window.dosStopAndCloseMedia()" class="px-2 py-0.5 rounded bg-rose-500/30 text-xs">✕</button></div>
+  </div>
+  <div class="p-3 overflow-y-auto space-y-2.5 text-xs">
+    <label class="block text-center py-2 rounded-xl bg-sky-600/25 hover:bg-sky-600/40 border border-sky-400/35 text-sky-100 font-bold cursor-pointer">
+      + أضف فيديو أو صوت (أو قائمة)
+      <input type="file" accept="video/*,audio/*" multiple class="hidden" onchange="window.dosAddMediaFiles(event)">
+    </label>
+    <video id="dos-mp-vid" controls playsinline class="hidden w-full rounded-xl bg-black max-h-56"></video>
+    <audio id="dos-mp-aud" controls class="hidden w-full"></audio>
+    <div id="dos-mp-list" class="space-y-1 max-h-36 overflow-y-auto text-[10.5px]"></div>
+  </div>
+</div>
+
+<!-- YOUTUBE WINDOW (hide link bar + minimize) -->
+<div id="dwin-yt" class="dos-pro-win minimized" dir="rtl">
+  <div class="px-3.5 py-2.5 bg-zinc-900 border-b border-white/10 flex items-center justify-between">
+    <span class="font-extrabold text-rose-300 text-xs">▶ فاتح يوتيوب</span>
+    <div class="flex gap-1">
+      <button type="button" onclick="document.getElementById('dos-yt-bar').classList.toggle('hidden')" class="px-2 py-0.5 rounded bg-white/10 text-[10px]">إخفاء الرابط</button>
+      <button type="button" onclick="window.dosMinApp('yt')" class="px-2 py-0.5 rounded bg-white/10 text-xs">_</button>
+      <button type="button" onclick="window.dosCloseApp('yt')" class="px-2 py-0.5 rounded bg-rose-500/30 text-xs">✕</button>
+    </div>
+  </div>
+  <div class="p-3 space-y-2 text-xs">
+    <div id="dos-yt-bar" class="flex gap-1">
+      <input id="dos-yt-inp" type="text" placeholder="الصق رابط يوتيوب..." class="flex-1 bg-black/60 border border-white/15 rounded-xl px-2.5 py-1.5 text-white" dir="ltr">
+      <button type="button" onclick="window.dosPlayYt()" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold">تشغيل</button>
+    </div>
+    <iframe id="dos-yt-ifr" class="hidden w-full rounded-xl bg-black" style="aspect-ratio:16/9;border:0;" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>
+  </div>
+</div>
+
+<!-- CODE EDITOR WINDOW -->
+<div id="dwin-editor" class="dos-pro-win minimized" dir="rtl">
+  <div class="px-3.5 py-2.5 bg-zinc-900 border-b border-white/10 flex items-center justify-between">
+    <span class="font-extrabold text-indigo-300 text-xs">📝 محرر البرمجة والتجربة الفورية</span>
+    <div class="flex gap-1"><button type="button" onclick="window.dosMinApp('editor')" class="px-2 py-0.5 rounded bg-white/10 text-xs">_</button><button type="button" onclick="window.dosCloseApp('editor')" class="px-2 py-0.5 rounded bg-rose-500/30 text-xs">✕</button></div>
+  </div>
+  <div class="p-3 space-y-2 text-xs overflow-y-auto">
+    <textarea id="dos-code-ta" rows="8" dir="ltr" class="w-full bg-zinc-950 border border-white/15 rounded-xl p-2.5 font-mono text-[11px] text-emerald-200 focus:outline-none focus:border-indigo-400" placeholder="اكتب HTML/JS أو ملاحظاتك هنا...">&lt;h2 style="color:#10b981;font-family:sans-serif"&gt;أهلاً من محرر Dark OS!&lt;/h2&gt;
+&lt;script&gt;console.log("Ready!");&lt;/script&gt;</textarea>
+    <div class="grid grid-cols-3 gap-1.5 font-bold text-[10.5px]">
+      <button type="button" onclick="window.dosRunEditorCode()" class="py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white">▶ تشغيل HTML</button>
+      <button type="button" onclick="window.dosSaveEditorNote()" class="py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white">💾 حفظ</button>
+      <button type="button" onclick="window.dosExportEditorCode()" class="py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white">⬇ تنزيل ملف</button>
+    </div>
+    <iframe id="dos-code-preview" class="hidden w-full h-36 rounded-xl bg-white border border-white/15"></iframe>
+  </div>
+</div>
+
+<!-- PROGRAMMING BOOK WINDOW -->
+<div id="dwin-book" class="dos-pro-win minimized" dir="rtl">
+  <div class="px-3.5 py-2.5 bg-zinc-900 border-b border-white/10 flex items-center justify-between">
+    <span class="font-extrabold text-purple-300 text-xs">📚 كتاب تعلم البرمجة التفاعلي</span>
+    <div class="flex gap-1"><button type="button" onclick="window.dosMinApp('book')" class="px-2 py-0.5 rounded bg-white/10 text-xs">_</button><button type="button" onclick="window.dosCloseApp('book')" class="px-2 py-0.5 rounded bg-rose-500/30 text-xs">✕</button></div>
+  </div>
+  <div class="p-3 overflow-y-auto space-y-2 text-[11px]" id="dos-book-body"></div>
+</div>
+
+<!-- DARK OS AI (SELF-LEARNING LOCAL CODING ASSISTANT) -->
+<div id="dwin-ai" class="dos-pro-win minimized" dir="rtl">
+  <div class="px-3.5 py-2.5 bg-zinc-900 border-b border-white/10 flex items-center justify-between">
+    <span class="font-extrabold text-emerald-300 text-xs">🤖 Dark OS AI (يتعلم قواعد البرمجة ويحفظها داخله)</span>
+    <div class="flex gap-1"><button type="button" onclick="window.dosMinApp('ai')" class="px-2 py-0.5 rounded bg-white/10 text-xs">_</button><button type="button" onclick="window.dosCloseApp('ai')" class="px-2 py-0.5 rounded bg-rose-500/30 text-xs">✕</button></div>
+  </div>
+  <div class="p-3 space-y-2 text-xs overflow-y-auto">
+    <div id="dos-ai-log" class="bg-black/55 border border-white/10 rounded-xl p-2.5 h-44 overflow-y-auto space-y-2 text-[11px]"></div>
+    <div class="flex gap-1">
+      <input id="dos-ai-inp" type="text" placeholder="اسأل في البرمجة أو اكتب: learn: سؤال => إجابة" onkeydown="if(event.key==='Enter')window.dosAskAi()" class="flex-1 bg-zinc-950 border border-white/15 rounded-xl px-2.5 py-2 text-white">
+      <button type="button" onclick="window.dosAskAi()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold">إرسال</button>
+    </div>
+    <div class="text-[9.5px] text-zinc-400">علّمه أي قاعدة برمجة جديدة بكتابة: <code class="text-emerald-300">learn: العنوان => الشرح أو الكود</code></div>
+  </div>
+</div>
+
+<!-- SAD-FACE EXIT CONFIRMATION MODAL -->
+<div id="dos-exit-modal" class="fixed inset-0 z-[99999] hidden items-center justify-center p-4 bg-black/85 backdrop-blur-md">
+  <div class="w-full max-w-sm rounded-3xl bg-zinc-950 border border-rose-500/45 p-6 text-center space-y-4 shadow-2xl">
+    <div class="text-6xl">😢</div>
+    <div class="text-lg font-extrabold text-white" dir="ltr">are you sure you want to get out don't go.</div>
+    <div class="grid grid-cols-2 gap-2.5 text-xs font-extrabold">
+      <button type="button" onclick="document.getElementById('dos-exit-modal').classList.add('hidden');document.getElementById('dos-exit-modal').classList.remove('flex');" class="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white">خليك معايا</button>
+      <a href="abyss_void.html" class="py-2.5 rounded-xl bg-rose-600/35 hover:bg-rose-600/60 border border-rose-400/45 text-rose-100">خروج فعلاً</a>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  const APP_NAMES = { hub:'القائمة', files:'فاتح الملفات', media:'فيديو وموسيقى', yt:'يوتيوب', editor:'محرر البرمجة', book:'كتاب البرمجة', ai:'Dark OS AI' };
+  const _openApps = new Set();
+  const _historyStack = [];
+
+  function syncTasksUI() {
+    const cnt = document.getElementById('dos-bg-count');
+    if (cnt) cnt.textContent = String(_openApps.size);
+    const list = document.getElementById('dos-tasks-list');
+    if (!list) return;
+    if (!_openApps.size) { list.innerHTML = '<div class="text-zinc-500 text-center py-2">لا توجد تطبيقات شغالة في الخلفية.</div>'; return; }
+    list.innerHTML = [..._openApps].map(id => `
+      <div class="flex items-center justify-between gap-2 p-2 rounded-xl bg-white/5 border border-white/10">
+        <button type="button" onclick="window.dosProOpenApp('${id}');document.getElementById('dos-tasks-drawer').classList.add('hidden');" class="flex-1 text-right font-bold text-white">${APP_NAMES[id] || id}</button>
+        <button type="button" onclick="window.dosCloseApp('${id}')" class="px-2 py-0.5 rounded bg-rose-500/25 text-rose-200 font-bold">✕</button>
+      </div>
+    `).join('');
+  }
+
+  window.dosProOpenApp = function(id) {
+    const w = document.getElementById('dwin-' + id);
+    if (!w) return;
+    if (id !== 'hub') { const h = document.getElementById('dwin-hub'); if (h) h.classList.add('minimized'); }
+    w.classList.remove('minimized');
+    _openApps.add(id);
+    _historyStack.push(id);
+    syncTasksUI();
+  };
+  window.dosProToggleApp = function(id) {
+    const w = document.getElementById('dwin-' + id);
+    if (!w) return;
+    if (w.classList.contains('minimized')) window.dosProOpenApp(id);
+    else window.dosMinApp(id);
+  };
+  window.dosMinApp = function(id) {
+    const w = document.getElementById('dwin-' + id);
+    if (w) w.classList.add('minimized');
+    syncTasksUI();
+  };
+  window.dosCloseApp = function(id) {
+    const w = document.getElementById('dwin-' + id);
+    if (w) w.classList.add('minimized');
+    _openApps.delete(id);
+    if (id === 'yt') { const f = document.getElementById('dos-yt-ifr'); if (f) { f.src = ''; f.classList.add('hidden'); } }
+    syncTasksUI();
+  };
+  window.dosStopAndCloseMedia = function() {
+    const v = document.getElementById('dos-mp-vid'), a = document.getElementById('dos-mp-aud');
+    if (v) { v.pause(); v.src = ''; v.classList.add('hidden'); }
+    if (a) { a.pause(); a.src = ''; a.classList.add('hidden'); }
+    window.dosCloseApp('media');
+  };
+  window.dosProHome = function() {
+    Object.keys(APP_NAMES).forEach(id => { const w = document.getElementById('dwin-' + id); if (w) w.classList.add('minimized'); });
+    syncTasksUI();
+  };
+  window.dosProBack = function() {
+    const cur = _historyStack.pop();
+    if (cur) window.dosMinApp(cur);
+    const prev = _historyStack[_historyStack.length - 1];
+    if (prev) { const w = document.getElementById('dwin-' + prev); if (w) w.classList.remove('minimized'); }
+  };
+  window.dosProToggleTasks = function() {
+    syncTasksUI();
+    document.getElementById('dos-tasks-drawer').classList.toggle('hidden');
+  };
+  window.dosAskExit = function() {
+    const m = document.getElementById('dos-exit-modal');
+    m.classList.remove('hidden'); m.classList.add('flex');
+  };
+
+  // RAM Cap + live indicator
+  window.dosSaveRamCap = function() {
+    const v = (document.getElementById('dos-ram-cap') || {}).value || '1024';
+    try { localStorage.setItem('dark_os_ram_cap_mb', v); } catch (e) {}
+  };
+  try {
+    const sr = localStorage.getItem('dark_os_ram_cap_mb');
+    if (sr && document.getElementById('dos-ram-cap')) document.getElementById('dos-ram-cap').value = sr;
+  } catch (e) {}
+  setInterval(() => {
+    const el = document.getElementById('dos-ram-live');
+    if (!el || !performance.memory) return;
+    el.textContent = 'RAM: ' + Math.round(performance.memory.usedJSHeapSize / 1048576) + 'MB';
+  }, 3000);
+
+  // Wallpaper
+  window.setDosBg = function(val) {
+    document.body.style.background = val; document.body.style.backgroundSize = 'cover';
+    try { localStorage.setItem('dark_os_custom_bg_v1', val); } catch (e) {}
+  };
+  window.uploadDosBg = function(ev) {
+    const f = ev.target.files && ev.target.files[0]; ev.target.value = ''; if (!f) return;
+    const r = new FileReader(); r.onload = () => window.setDosBg(`url("${r.result}") center/cover no-repeat fixed`); r.readAsDataURL(f);
+  };
+  try { const sb = localStorage.getItem('dark_os_custom_bg_v1'); if (sb) { document.body.style.background = sb; document.body.style.backgroundSize = 'cover'; } } catch (e) {}
+
+  // Universal File Viewer
+  window.dosOpenAnyFile = async function(ev) {
+    const f = ev.target.files && ev.target.files[0]; ev.target.value = ''; if (!f) return;
+    const meta = document.getElementById('dos-file-meta'), view = document.getElementById('dos-file-view');
+    meta.textContent = `${f.name} • ${(f.size/1024).toFixed(1)} KB • ${f.type || 'unknown'}`;
+    const u = URL.createObjectURL(f);
+    if ((f.type || '').startsWith('image/')) view.innerHTML = `<img src="${u}" class="max-w-full max-h-64 rounded-lg">`;
+    else if ((f.type || '').startsWith('video/')) view.innerHTML = `<video src="${u}" controls playsinline class="max-w-full max-h-64 rounded-lg"></video>`;
+    else if ((f.type || '').startsWith('audio/')) view.innerHTML = `<audio src="${u}" controls class="w-full"></audio>`;
+    else if (f.type === 'application/pdf') view.innerHTML = `<iframe src="${u}" class="w-full h-64 rounded-lg bg-white"></iframe>`;
+    else if (/\.(txt|md|js|ts|py|html|css|json|xml|csv|log|sql)$/i.test(f.name) || (f.type || '').startsWith('text/')) {
+      const txt = (await f.text()).slice(0, 30000);
+      view.innerHTML = `<pre dir="ltr" class="w-full text-left text-[10.5px] font-mono text-emerald-200 whitespace-pre-wrap p-2">${txt.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}</pre>`;
+    } else view.innerHTML = `<div class="text-zinc-300 text-center p-4">تم قراءة الملف بنجاح (${f.name}). <a href="${u}" download="${f.name}" class="text-sky-300 underline block mt-2">⬇ تنزيل</a></div>`;
+  };
+
+  // Media Playlist
+  const _mpTracks = [];
+  window.dosAddMediaFiles = function(ev) {
+    const files = Array.from(ev.target.files || []); ev.target.value = '';
+    files.forEach(f => _mpTracks.push({ name: f.name, type: f.type || '', url: URL.createObjectURL(f) }));
+    const box = document.getElementById('dos-mp-list');
+    box.innerHTML = _mpTracks.map((t, i) => `<button type="button" onclick="window.dosPlayTrack(${i})" class="w-full text-right p-1.5 rounded-lg bg-white/5 hover:bg-white/15 text-zinc-100 truncate">▶ ${t.name}</button>`).join('');
+    if (_mpTracks.length) window.dosPlayTrack(_mpTracks.length - files.length);
+  };
+  window.dosPlayTrack = function(i) {
+    const t = _mpTracks[i]; if (!t) return;
+    const v = document.getElementById('dos-mp-vid'), a = document.getElementById('dos-mp-aud');
+    if (t.type.startsWith('video/')) { a.pause(); a.classList.add('hidden'); v.src = t.url; v.classList.remove('hidden'); v.play().catch(()=>{}); }
+    else { v.pause(); v.classList.add('hidden'); a.src = t.url; a.classList.remove('hidden'); a.play().catch(()=>{}); }
+  };
+
+  // YouTube
+  window.dosPlayYt = function() {
+    const raw = (document.getElementById('dos-yt-inp').value || '').trim();
+    const m = raw.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([a-zA-Z0-9_-]{11})/);
+    if (!m) return;
+    const fr = document.getElementById('dos-yt-ifr');
+    fr.src = `https://www.youtube-nocookie.com/embed/${m[1]}?autoplay=1&playsinline=1&rel=0&enablejsapi=1`;
+    fr.classList.remove('hidden');
+  };
+
+  // Code Editor
+  const ED_KEY = 'dark_os_editor_saved_v1';
+  try { const sv = localStorage.getItem(ED_KEY); if (sv) document.getElementById('dos-code-ta').value = sv; } catch (e) {}
+  window.dosRunEditorCode = function() {
+    const fr = document.getElementById('dos-code-preview');
+    fr.classList.remove('hidden');
+    fr.srcdoc = document.getElementById('dos-code-ta').value;
+  };
+  window.dosSaveEditorNote = function() {
+    try { localStorage.setItem(ED_KEY, document.getElementById('dos-code-ta').value); } catch (e) {}
+  };
+  window.dosExportEditorCode = function() {
+    const b = new Blob([document.getElementById('dos-code-ta').value], { type: 'text/html' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'dark_os_project.html'; a.click();
+  };
+
+  // Programming Book
+  const chapters = [
+    { t: '1. أساسيات HTML', c: 'الهيكل: <h1>عنوان</h1> • <p>فقرة</p> • <button>زر</button>.', code: '<h1>مرحباً</h1>\n<button onclick="alert(\'تم!\')">اضغط</button>' },
+    { t: '2. أساسيات CSS', c: 'الألوان والخطوط والترتيب بـ Flexbox و Grid.', code: '<style>body{background:#09090b;color:#10b981;font-family:sans-serif;}</style>\n<h2>تصميم داكن!</h2>' },
+    { t: '3. أساسيات JavaScript', c: 'المتغيرات (let/const)، الدوال (function)، والشروط (if/else).', code: '<script>\nconst greet = (n) => "أهلاً " + n;\ndocument.write(greet("مطور Dark OS"));\n</' + 'script>' },
+    { t: '4. أساسيات Python', c: 'def hello(name): return f"Hi {name}" — حلقات for وقوائم [].', code: 'for i in range(5):\n    print("Dark OS #", i)' }
+  ];
+  const bookBox = document.getElementById('dos-book-body');
+  if (bookBox) {
+    bookBox.innerHTML = chapters.map((ch, i) => `
+      <div class="p-2.5 rounded-xl bg-white/[0.04] border border-purple-400/25 space-y-1.5">
+        <div class="font-extrabold text-purple-200">${ch.t}</div>
+        <div class="text-zinc-300">${ch.c}</div>
+        <pre dir="ltr" class="bg-black/60 p-2 rounded-lg text-[10px] text-emerald-200 overflow-x-auto">${ch.code.replace(/</g,'&lt;')}</pre>
+        <button type="button" onclick="window.dosTryBookCode(${i})" class="px-2.5 py-1 rounded-lg bg-purple-600/35 hover:bg-purple-600/55 text-purple-100 font-bold text-[10px]">جرّبه في المحرر</button>
+      </div>
+    `).join('');
+  }
+  window.dosTryBookCode = function(i) {
+    document.getElementById('dos-code-ta').value = chapters[i].code;
+    window.dosProOpenApp('editor');
+  };
+
+  // Dark OS AI (Self-Learning Local Knowledge Base)
+  const AI_KEY = 'dark_os_ai_kb_v1';
+  const SEED_KB = [
+    { q: 'html', a: 'HTML لغة هيكلة الصفحات: استخدم <div> للتقسيم، <button> للأزرار، و<input> للمدخلات.' },
+    { q: 'css', a: 'CSS لتنسيق الشكل: display:flex أو grid للترتيب، وborder-radius للزوايا الناعمة.' },
+    { q: 'javascript', a: 'استخدم const للثوابت وlet للمتغيرات وasync/await للطلبات الشبكية مع try/catch.' },
+    { q: 'python', a: 'في Python استخدم القوائم [] والقواميس {} وdef لتعريف الدوال.' },
+    { q: 'loop', a: 'للتكرار: for (let i=0; i<5; i++) { ... } أو arr.forEach(item => ...).' },
+    { q: 'debug', a: 'لو الكود مش شغال: افتح Console (F12)، اقرأ رقم السطر، واستخدم console.log لتتبع القيم.' }
+  ];
+  function getKb() {
+    try { const s = JSON.parse(localStorage.getItem(AI_KEY) || 'null'); if (Array.isArray(s) && s.length) return s; } catch (e) {}
+    return [...SEED_KB];
+  }
+  function saveKb(kb) { try { localStorage.setItem(AI_KEY, JSON.stringify(kb)); } catch (e) {} }
+  function addAiMsg(who, text) {
+    const log = document.getElementById('dos-ai-log');
+    if (!log) return;
+    const d = document.createElement('div');
+    d.className = who === 'me' ? 'text-right text-sky-200' : 'text-right text-emerald-200 bg-emerald-500/10 rounded-lg p-1.5';
+    d.textContent = (who === 'me' ? 'أنت: ' : 'Dark OS AI: ') + text;
+    log.appendChild(d);
+    log.scrollTop = log.scrollHeight;
+  }
+  addAiMsg('ai', 'أهلاً! أنا Dark OS AI المحلي — اسألني في البرمجة أو علّمني أي قاعدة جديدة بـ: learn: سؤال => إجابة.');
+  window.dosAskAi = function() {
+    const inp = document.getElementById('dos-ai-inp');
+    const raw = (inp.value || '').trim();
+    if (!raw) return;
+    inp.value = '';
+    addAiMsg('me', raw);
+    if (/^learn:/i.test(raw) && raw.includes('=>')) {
+      const body = raw.replace(/^learn:/i, '');
+      const [q, a] = body.split('=>').map(x => x.trim());
+      if (q && a) {
+        const kb = getKb(); kb.unshift({ q: q.toLowerCase(), a }); saveKb(kb);
+        addAiMsg('ai', `✓ اتعلمت وحفظت القاعدة "${q}" عندي للأبد! (${kb.length} قاعدة محفوظة)`);
+        return;
+      }
+    }
+    const low = raw.toLowerCase();
+    const kb = getKb();
+    const match = kb.find(k => low.includes(k.q) || k.q.includes(low));
+    if (match) addAiMsg('ai', match.a);
+    else addAiMsg('ai', 'لسه مش حافظ إجابة للسؤال ده — تقدر تعلّمني فوراً بكتابة: learn: ' + raw + ' => الإجابة الصحيحة');
+  };
+})();
+</script>
+
+<!-- ==================== v9.7 DARK OS v2.0 ULTIMATE (ALARM / CALC / PAINT / TASKS / CLOUD TIME / 10-LANG BOOK / ONLINE+OFFLINE AI) ==================== -->
+<!-- dos-v2-extras-installed -->
+<div id="dwin-alarm" class="dos-pro-win minimized" dir="rtl">
+  <div class="px-3.5 py-2.5 bg-zinc-900 border-b border-white/10 flex items-center justify-between">
+    <span class="font-extrabold text-amber-300 text-xs">⏰ المنبه • بومودورو • ساعة الإيقاف</span>
+    <div class="flex gap-1"><button type="button" onclick="window.dosMinApp('alarm')" class="px-2 py-0.5 rounded bg-white/10 text-xs">_</button><button type="button" onclick="window.dosCloseApp('alarm')" class="px-2 py-0.5 rounded bg-rose-500/30 text-xs">✕</button></div>
+  </div>
+  <div class="p-3 space-y-3 text-xs overflow-y-auto">
+    <div class="p-2.5 rounded-xl bg-white/5 border border-white/10 space-y-1.5">
+      <div class="flex items-center justify-between font-bold"><span>🕒 الوقت المتزامن مع السحابة:</span><span id="dos-cloud-time-badge" class="text-[9.5px] text-emerald-300">جاري المزامنة...</span></div>
+      <div id="dos-big-clock" class="text-center text-2xl font-mono font-extrabold text-white tracking-wider">--:--:--</div>
+    </div>
+    <div class="p-2.5 rounded-xl bg-white/5 border border-amber-400/25 space-y-1.5">
+      <div class="font-bold text-amber-200">ضبط منبه جديد:</div>
+      <div class="flex gap-1.5">
+        <input id="dos-alarm-time" type="time" class="bg-zinc-950 border border-white/15 rounded-lg px-2 py-1 text-white">
+        <input id="dos-alarm-label" type="text" placeholder="اسم المنبه" class="flex-1 bg-zinc-950 border border-white/15 rounded-lg px-2 py-1 text-white">
+        <button type="button" onclick="window.dosAddAlarm()" class="px-3 py-1 rounded-lg bg-amber-500 text-zinc-950 font-extrabold">إضافة</button>
+      </div>
+      <div id="dos-alarm-list" class="space-y-1 text-[10.5px]"></div>
+    </div>
+    <div class="grid grid-cols-2 gap-2">
+      <div class="p-2.5 rounded-xl bg-white/5 border border-sky-400/25 text-center space-y-1.5">
+        <div class="font-bold text-sky-200 text-[10.5px]">🍅 مؤقت تركيز (Pomodoro)</div>
+        <div id="dos-pomo-disp" class="text-xl font-mono font-extrabold text-white">25:00</div>
+        <div class="flex justify-center gap-1"><button type="button" onclick="window.dosPomoToggle()" class="px-2.5 py-1 rounded bg-sky-600 text-white text-[10px] font-bold">بدء/إيقاف</button><button type="button" onclick="window.dosPomoReset()" class="px-2 py-1 rounded bg-white/10 text-white text-[10px]">↺</button></div>
+      </div>
+      <div class="p-2.5 rounded-xl bg-white/5 border border-emerald-400/25 text-center space-y-1.5">
+        <div class="font-bold text-emerald-200 text-[10.5px]">⏱ ساعة إيقاف</div>
+        <div id="dos-sw-disp" class="text-xl font-mono font-extrabold text-white">00:00.0</div>
+        <div class="flex justify-center gap-1"><button type="button" onclick="window.dosSwToggle()" class="px-2.5 py-1 rounded bg-emerald-600 text-white text-[10px] font-bold">بدء/إيقاف</button><button type="button" onclick="window.dosSwReset()" class="px-2 py-1 rounded bg-white/10 text-white text-[10px]">↺</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="dwin-calc" class="dos-pro-win minimized" style="width:min(320px,92vw);" dir="rtl">
+  <div class="px-3.5 py-2.5 bg-zinc-900 border-b border-white/10 flex items-center justify-between">
+    <span class="font-extrabold text-sky-300 text-xs">🧮 آلة حاسبة</span>
+    <div class="flex gap-1"><button type="button" onclick="window.dosMinApp('calc')" class="px-2 py-0.5 rounded bg-white/10 text-xs">_</button><button type="button" onclick="window.dosCloseApp('calc')" class="px-2 py-0.5 rounded bg-rose-500/30 text-xs">✕</button></div>
+  </div>
+  <div class="p-3 space-y-2" dir="ltr">
+    <input id="dos-calc-disp" type="text" readonly value="0" class="w-full bg-black border border-white/15 rounded-xl px-3 py-2.5 text-right text-xl font-mono font-bold text-emerald-300">
+    <div class="grid grid-cols-4 gap-1.5 text-sm font-bold" id="dos-calc-grid"></div>
+  </div>
+</div>
+
+<div id="dwin-paint" class="dos-pro-win minimized" dir="rtl">
+  <div class="px-3.5 py-2.5 bg-zinc-900 border-b border-white/10 flex items-center justify-between">
+    <span class="font-extrabold text-pink-300 text-xs">🎨 لوحة الرسم (Paint)</span>
+    <div class="flex gap-1"><button type="button" onclick="window.dosMinApp('paint')" class="px-2 py-0.5 rounded bg-white/10 text-xs">_</button><button type="button" onclick="window.dosCloseApp('paint')" class="px-2 py-0.5 rounded bg-rose-500/30 text-xs">✕</button></div>
+  </div>
+  <div class="p-3 space-y-2 text-xs">
+    <div class="flex flex-wrap items-center gap-2">
+      <input id="dos-paint-col" type="color" value="#10b981" class="w-8 h-8 rounded bg-transparent border-0 cursor-pointer">
+      <input id="dos-paint-size" type="range" min="1" max="24" value="4" class="flex-1">
+      <button type="button" onclick="window.dosPaintClear()" class="px-2.5 py-1 rounded-lg bg-rose-600/30 text-rose-100 font-bold">مسح</button>
+      <button type="button" onclick="window.dosPaintSave()" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold">⬇ حفظ PNG</button>
+    </div>
+    <canvas id="dos-paint-cv" width="460" height="260" class="w-full bg-zinc-950 border border-white/15 rounded-xl touch-none cursor-crosshair"></canvas>
+  </div>
+</div>
+
+<div id="dwin-tasks" class="dos-pro-win minimized" dir="rtl">
+  <div class="px-3.5 py-2.5 bg-zinc-900 border-b border-white/10 flex items-center justify-between">
+    <span class="font-extrabold text-emerald-300 text-xs">✅ مدير المهام والملاحظات</span>
+    <div class="flex gap-1"><button type="button" onclick="window.dosMinApp('tasks')" class="px-2 py-0.5 rounded bg-white/10 text-xs">_</button><button type="button" onclick="window.dosCloseApp('tasks')" class="px-2 py-0.5 rounded bg-rose-500/30 text-xs">✕</button></div>
+  </div>
+  <div class="p-3 space-y-2 text-xs overflow-y-auto">
+    <div class="flex gap-1.5">
+      <input id="dos-task-inp" type="text" placeholder="اكتب مهمة جديدة..." onkeydown="if(event.key==='Enter')window.dosAddTask()" class="flex-1 bg-zinc-950 border border-white/15 rounded-xl px-2.5 py-1.5 text-white">
+      <button type="button" onclick="window.dosAddTask()" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-extrabold">＋</button>
+    </div>
+    <div id="dos-task-list" class="space-y-1.5"></div>
+  </div>
+</div>
+
+<script>
+(function() {
+  // Add new v2 app buttons inside Hub grid
+  const hubGrid = document.querySelector('#dwin-hub .grid');
+  if (hubGrid && !document.getElementById('dos-btn-abyss')) {
+    hubGrid.insertAdjacentHTML('afterbegin', `
+      <a id="dos-btn-abyss" href="abyss_void.html" class="col-span-3 p-2.5 rounded-xl bg-gradient-to-r from-sky-600/40 to-emerald-600/40 hover:from-sky-500/55 hover:to-emerald-500/55 border border-emerald-300/45 text-white font-extrabold">💬 فتح ABYSS VOID (الشات الكامل)</a>
+      <button type="button" onclick="window.dosProOpenApp('alarm')" class="p-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/30 border border-amber-400/30 text-amber-100">⏰ المنبه والمؤقت</button>
+      <button type="button" onclick="window.dosProOpenApp('calc')" class="p-2.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/30 border border-sky-400/30 text-sky-100">🧮 آلة حاسبة</button>
+      <button type="button" onclick="window.dosProOpenApp('paint')" class="p-2.5 rounded-xl bg-pink-500/15 hover:bg-pink-500/30 border border-pink-400/30 text-pink-100">🎨 رسم</button>
+      <button type="button" onclick="window.dosProOpenApp('tasks')" class="col-span-3 p-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-400/30 text-emerald-100">✅ مدير المهام والملاحظات</button>
+    `);
+  }
+
+  // Wrap dosProOpenApp/CloseApp to know new apps too
+  const _prevOpen = window.dosProOpenApp;
+  window.dosProOpenApp = function(id) {
+    const w = document.getElementById('dwin-' + id);
+    if (w) {
+      const h = document.getElementById('dwin-hub'); if (h && id !== 'hub') h.classList.add('minimized');
+      w.classList.remove('minimized');
+    }
+    if (typeof _prevOpen === 'function' && !['alarm','calc','paint','tasks'].includes(id)) _prevOpen(id);
+  };
+
+  // ==================== CLOUD TIME SYNC + ALARM + POMODORO + STOPWATCH ====================
+  let _cloudOffsetMs = 0;
+  async function syncCloudTime() {
+    const badge = document.getElementById('dos-cloud-time-badge');
+    try {
+      const r = await fetch('https://worldtimeapi.org/api/timezone/Africa/Cairo');
+      if (r.ok) {
+        const j = await r.json();
+        _cloudOffsetMs = new Date(j.datetime).getTime() - Date.now();
+        if (badge) badge.textContent = 'متزامن مع السحابة ✓';
+        return;
+      }
+    } catch (e) {}
+    if (badge) badge.textContent = 'وقت الجهاز (أوفلاين)';
+  }
+  syncCloudTime();
+
+  const ALARM_KEY = 'dark_os_alarms_v1';
+  let _alarms = []; try { _alarms = JSON.parse(localStorage.getItem(ALARM_KEY) || '[]') || []; } catch (e) {}
+  let _lastRang = '';
+  function beepAlarm() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = 880; o.connect(g); g.connect(ctx.destination);
+      o.start(); setTimeout(() => { o.stop(); ctx.close(); }, 600);
+    } catch (e) {}
+  }
+  function renderAlarms() {
+    const box = document.getElementById('dos-alarm-list'); if (!box) return;
+    box.innerHTML = _alarms.map((a, i) => `<div class="flex items-center justify-between p-1.5 rounded bg-black/40 border border-white/10"><span>⏰ ${a.time} — ${a.label || 'منبه'}</span><button type="button" onclick="window.dosDelAlarm(${i})" class="text-rose-300 px-1.5">✕</button></div>`).join('') || '<div class="text-zinc-500 text-center">لا توجد منبهات</div>';
+  }
+  window.dosAddAlarm = function() {
+    const t = (document.getElementById('dos-alarm-time') || {}).value;
+    const l = (document.getElementById('dos-alarm-label') || {}).value;
+    if (!t) return;
+    _alarms.push({ time: t, label: l }); localStorage.setItem(ALARM_KEY, JSON.stringify(_alarms)); renderAlarms();
+  };
+  window.dosDelAlarm = function(i) { _alarms.splice(i, 1); localStorage.setItem(ALARM_KEY, JSON.stringify(_alarms)); renderAlarms(); };
+  renderAlarms();
+
+  setInterval(() => {
+    const now = new Date(Date.now() + _cloudOffsetMs);
+    const el = document.getElementById('dos-big-clock');
+    if (el) el.textContent = now.toTimeString().slice(0, 8);
+    const hhmm = now.toTimeString().slice(0, 5);
+    if (hhmm !== _lastRang) {
+      const hit = _alarms.find(a => a.time === hhmm);
+      if (hit) { _lastRang = hhmm; beepAlarm(); alert('⏰ منبه: ' + (hit.label || hhmm)); }
+    }
+  }, 1000);
+
+  let _pomoSec = 1500, _pomoRun = false;
+  setInterval(() => {
+    if (!_pomoRun) return;
+    if (_pomoSec > 0) _pomoSec--;
+    else { _pomoRun = false; beepAlarm(); alert('🍅 انتهى وقت التركيز! خد استراحة 5 دقايق.'); }
+    const d = document.getElementById('dos-pomo-disp');
+    if (d) d.textContent = String(Math.floor(_pomoSec/60)).padStart(2,'0') + ':' + String(_pomoSec%60).padStart(2,'0');
+  }, 1000);
+  window.dosPomoToggle = () => { _pomoRun = !_pomoRun; };
+  window.dosPomoReset = () => { _pomoRun = false; _pomoSec = 1500; const d = document.getElementById('dos-pomo-disp'); if (d) d.textContent = '25:00'; };
+
+  let _swMs = 0, _swRun = false;
+  setInterval(() => {
+    if (!_swRun) return;
+    _swMs += 100;
+    const d = document.getElementById('dos-sw-disp');
+    if (d) d.textContent = String(Math.floor(_swMs/60000)).padStart(2,'0') + ':' + String(Math.floor((_swMs%60000)/1000)).padStart(2,'0') + '.' + Math.floor((_swMs%1000)/100);
+  }, 100);
+  window.dosSwToggle = () => { _swRun = !_swRun; };
+  window.dosSwReset = () => { _swRun = false; _swMs = 0; const d = document.getElementById('dos-sw-disp'); if (d) d.textContent = '00:00.0'; };
+
+  // ==================== CALCULATOR ====================
+  const calcKeys = ['7','8','9','/','4','5','6','*','1','2','3','-','0','.','=','+','C','(' ,')','⌫'];
+  const cg = document.getElementById('dos-calc-grid');
+  if (cg) {
+    cg.innerHTML = calcKeys.map(k => `<button type="button" onclick="window.dosCalcKey('${k}')" class="py-2.5 rounded-xl ${k==='='?'bg-emerald-600 text-white':'bg-white/10 hover:bg-white/20 text-zinc-100'}">${k}</button>`).join('');
+  }
+  window.dosCalcKey = function(k) {
+    const d = document.getElementById('dos-calc-disp'); if (!d) return;
+    if (k === 'C') d.value = '0';
+    else if (k === '⌫') d.value = d.value.length > 1 ? d.value.slice(0, -1) : '0';
+    else if (k === '=') {
+      try { if (/^[0-9+\-*/().\s]+$/.test(d.value)) d.value = String(Function('return (' + d.value + ')')()); }
+      catch (e) { d.value = 'خطأ'; }
+    } else d.value = d.value === '0' ? k : d.value + k;
+  };
+
+  // ==================== PAINT CANVAS ====================
+  const cv = document.getElementById('dos-paint-cv');
+  if (cv) {
+    const ctx = cv.getContext('2d'); let drawing = false;
+    const pos = (e) => {
+      const r = cv.getBoundingClientRect(), pt = e.touches ? e.touches[0] : e;
+      return { x: (pt.clientX - r.left) * (cv.width / r.width), y: (pt.clientY - r.top) * (cv.height / r.height) };
+    };
+    const start = (e) => { drawing = true; const p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); e.preventDefault(); };
+    const move = (e) => {
+      if (!drawing) return;
+      const p = pos(e); ctx.strokeStyle = document.getElementById('dos-paint-col').value;
+      ctx.lineWidth = Number(document.getElementById('dos-paint-size').value); ctx.lineCap = 'round';
+      ctx.lineTo(p.x, p.y); ctx.stroke(); e.preventDefault();
+    };
+    const end = () => { drawing = false; };
+    cv.addEventListener('mousedown', start); cv.addEventListener('mousemove', move); window.addEventListener('mouseup', end);
+    cv.addEventListener('touchstart', start, { passive: false }); cv.addEventListener('touchmove', move, { passive: false }); window.addEventListener('touchend', end);
+    window.dosPaintClear = () => ctx.clearRect(0, 0, cv.width, cv.height);
+    window.dosPaintSave = () => { const a = document.createElement('a'); a.href = cv.toDataURL('image/png'); a.download = 'dark_os_art.png'; a.click(); };
+  }
+
+  // ==================== TASKS ====================
+  const T_KEY = 'dark_os_tasks_v1';
+  let _tasks = []; try { _tasks = JSON.parse(localStorage.getItem(T_KEY) || '[]') || []; } catch (e) {}
+  function renderTasks() {
+    const box = document.getElementById('dos-task-list'); if (!box) return;
+    box.innerHTML = _tasks.map((t, i) => `<div class="flex items-center justify-between gap-2 p-2 rounded-xl bg-white/5 border border-white/10"><button type="button" onclick="window.dosToggleTask(${i})" class="flex-1 text-right ${t.done?'line-through text-zinc-500':'text-white'}">${t.done?'✓ ':'○ '}${t.text}</button><button type="button" onclick="window.dosDelTask(${i})" class="text-rose-300 px-1">✕</button></div>`).join('') || '<div class="text-zinc-500 text-center py-3">لا توجد مهام بعد.</div>';
+  }
+  window.dosAddTask = () => { const inp = document.getElementById('dos-task-inp'); const v = (inp.value||'').trim(); if (!v) return; inp.value=''; _tasks.unshift({ text: v, done: false }); localStorage.setItem(T_KEY, JSON.stringify(_tasks)); renderTasks(); };
+  window.dosToggleTask = (i) => { _tasks[i].done = !_tasks[i].done; localStorage.setItem(T_KEY, JSON.stringify(_tasks)); renderTasks(); };
+  window.dosDelTask = (i) => { _tasks.splice(i, 1); localStorage.setItem(T_KEY, JSON.stringify(_tasks)); renderTasks(); };
+  renderTasks();
+
+  // ==================== EXPANDED 10-LANGUAGE PROGRAMMING BOOK ====================
+  const fullBook = [
+    { t: '1. HTML5', d: 'هيكلة الصفحات والعناصر الدلالية والنماذج.', c: '<form>\n  <input placeholder="اسمك">\n  <button>إرسال</button>\n</form>' },
+    { t: '2. CSS3', d: 'تصميم متجاوب بـ Flexbox و Grid و Dark Mode.', c: '<style>.box{display:grid;grid-template-columns:1fr 1fr;gap:8px;color:#10b981;}</style>' },
+    { t: '3. JavaScript', d: 'التفاعل، async/await، Fetch API و DOM.', c: 'async function getData(u){ const r = await fetch(u); return await r.json(); }' },
+    { t: '4. TypeScript', d: 'JavaScript بأنواع بيانات ثابتة وأمان أعلى.', c: 'interface User { name: string; age: number; }\nconst u: User = { name: "Ali", age: 20 };' },
+    { t: '5. Python', d: 'الذكاء الاصطناعي والسكربتات وتحليل البيانات.', c: 'nums = [x*x for x in range(5)]\nprint(nums)' },
+    { t: '6. C / C++', d: 'أعلى سرعة للأنظمة والمحاكيات والألعاب.', c: '#include <iostream>\nint main(){ std::cout << "Hello Dark OS"; }' },
+    { t: '7. Java', d: 'تطبيقات المؤسسات وأندرويد الأصلي.', c: 'public class Main { public static void main(String[] a){ System.out.println("Hi"); } }' },
+    { t: '8. C#', d: 'ألعاب Unity وتطبيقات ويندوز و.NET.', c: 'var list = new List<int>{1,2,3};\nConsole.WriteLine(list.Sum());' },
+    { t: '9. SQL', d: 'قواعد البيانات والاستعلامات والفهارس.', c: 'SELECT name, score FROM users WHERE score > 50 ORDER BY score DESC;' },
+    { t: '10. PHP & Bash', d: 'سيرفرات الويب وأوامر Linux السريعة.', c: 'ls -la && grep -rn "TODO" src/' }
+  ];
+  const bb = document.getElementById('dos-book-body');
+  if (bb) {
+    bb.innerHTML = fullBook.map((ch, i) => `
+      <div class="p-2.5 rounded-xl bg-white/[0.04] border border-purple-400/25 space-y-1">
+        <div class="font-extrabold text-purple-200">${ch.t}</div>
+        <div class="text-zinc-300 text-[10.5px]">${ch.d}</div>
+        <pre dir="ltr" class="bg-black/60 p-2 rounded-lg text-[10px] text-emerald-200 overflow-x-auto">${ch.c.replace(/</g,'&lt;')}</pre>
+        <button type="button" onclick="document.getElementById('dos-code-ta').value=${JSON.stringify(ch.c)};window.dosProOpenApp('editor');" class="px-2 py-0.5 rounded bg-purple-600/35 text-purple-100 text-[10px] font-bold">جرّبه في المحرر</button>
+      </div>
+    `).join('');
+  }
+
+  // ==================== UPGRADE DARK OS AI: ONLINE WIKIPEDIA RESEARCH + LOCAL AUTO-LEARNING ====================
+  const AI_KEY = 'dark_os_ai_kb_v1';
+  const _origAsk = window.dosAskAi;
+  window.dosAskAi = async function() {
+    const inp = document.getElementById('dos-ai-inp');
+    const q = (inp.value || '').trim();
+    if (!q) return;
+    if (/^learn:/i.test(q) && q.includes('=>')) { return _origAsk(); }
+    const log = document.getElementById('dos-ai-log');
+    const push = (who, txt) => {
+      if (!log) return;
+      const d = document.createElement('div');
+      d.className = who === 'me' ? 'text-right text-sky-200' : 'text-right text-emerald-200 bg-emerald-500/10 rounded-lg p-1.5';
+      d.textContent = (who === 'me' ? 'أنت: ' : 'Dark OS AI: ') + txt;
+      log.appendChild(d); log.scrollTop = log.scrollHeight;
+    };
+    inp.value = '';
+    push('me', q);
+    // 1. Check local learned KB first (fuzzy match)
+    let kb = []; try { kb = JSON.parse(localStorage.getItem(AI_KEY) || '[]') || []; } catch (e) {}
+    const low = q.toLowerCase();
+    const hit = kb.find(k => low.includes(k.q) || k.q.includes(low));
+    if (hit) { push('ai', hit.a + ' (من الذاكرة المحلية ✓)'); return; }
+    // 2. If online, research Wikipedia (Arabic -> English fallback) and LEARN it permanently!
+    if (navigator.onLine) {
+      push('ai', '🔍 جاري البحث والتعلّم من الإنترنت...');
+      for (const lang of ['ar', 'en']) {
+        try {
+          const r = await fetch(`https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(q)}`);
+          if (r.ok) {
+            const j = await r.json();
+            if (j && j.extract) {
+              const ans = j.extract.slice(0, 380);
+              kb.unshift({ q: low, a: ans });
+              try { localStorage.setItem(AI_KEY, JSON.stringify(kb.slice(0, 300))); } catch (e) {}
+              push('ai', ans + ' (تم الحفظ تلقائياً في ذاكرة AI للأوفلاين! ✓)');
+              return;
+            }
+          }
+        } catch (e) {}
+      }
+    }
+    push('ai', 'مش لاقي إجابة دلوقتي — علّمني بكتابة: learn: ' + q + ' => الإجابة الصحيحة');
+  };
+})();
+</script>
+
+<!-- ==================== v9.8 DARK OS DESKTOP LAUNCHER GRID (WITH REAL ABYSS VOID ICON) + DARK OS AI v3.0 ==================== -->
+<!-- dos-v3-ai-launcher-installed -->
+<style>
+  #dos-desktop-icons-overlay.mode-android .dos-icon-grid { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; max-width: 440px !important; margin: 0 auto !important; }
+  #dos-desktop-icons-overlay.mode-windows .dos-icon-grid { grid-template-columns: repeat(2, 92px) !important; max-width: 210px !important; margin-right: 0 !important; }
+</style>
+<div id="dos-layout-toggle-bar" class="fixed top-2 left-2 z-[880] flex items-center gap-1 bg-black/75 border border-white/15 rounded-full p-1 text-[10px] font-bold backdrop-blur-md">
+  <button type="button" onclick="window.setDosLayoutMode('android')" id="dos-lm-android" class="px-2.5 py-1 rounded-full bg-emerald-600 text-white">📱 أندرويد</button>
+  <button type="button" onclick="window.setDosLayoutMode('windows')" id="dos-lm-windows" class="px-2.5 py-1 rounded-full text-zinc-300 hover:text-white">🖥️ ويندوز</button>
+</div>
+<div id="dos-desktop-icons-overlay" class="fixed top-12 left-4 right-4 z-[850] pointer-events-none flex justify-center sm:justify-start mode-android" dir="rtl">
+  <div class="dos-icon-grid pointer-events-auto grid grid-cols-4 sm:grid-cols-6 gap-2.5 p-2.5 rounded-3xl bg-zinc-950/70 backdrop-blur-xl border border-white/10 shadow-2xl max-w-2xl w-full">
+    <a href="abyss_void.html" class="flex flex-col items-center gap-1 p-2 rounded-2xl hover:bg-white/10 transition text-center">
+      <img src="./icon-512.png" alt="ABYSS VOID" class="w-11 h-11 rounded-2xl object-cover border border-emerald-400/50 shadow-lg shadow-emerald-500/20">
+      <span class="text-[10px] font-extrabold text-white leading-tight">ABYSS VOID</span>
+    </a>
+    <button type="button" onclick="window.dosProOpenApp('ai')" class="flex flex-col items-center gap-1 p-2 rounded-2xl hover:bg-white/10 transition text-center">
+      <img src="./backgrounds/dark_os_ai_icon.webp" alt="Dark OS AI" class="w-11 h-11 rounded-2xl object-cover border border-emerald-400/50 shadow-lg shadow-emerald-500/20">
+      <span class="text-[10px] font-bold text-emerald-200 leading-tight">Dark OS AI</span>
+    </button>
+    <a href="emulator_hub.html" class="flex flex-col items-center gap-1 p-2 rounded-2xl hover:bg-white/10 transition text-center">
+      <div class="w-11 h-11 rounded-2xl bg-sky-500/20 border border-sky-400/40 flex items-center justify-center text-xl">🎮</div>
+      <span class="text-[10px] font-bold text-sky-100 leading-tight">المحاكيات</span>
+    </a>
+    <a href="html5_arcade.html" class="flex flex-col items-center gap-1 p-2 rounded-2xl hover:bg-white/10 transition text-center">
+      <div class="w-11 h-11 rounded-2xl bg-rose-500/20 border border-rose-400/40 flex items-center justify-center text-xl">🕹️</div>
+      <span class="text-[10px] font-bold text-rose-100 leading-tight">الألعاب</span>
+    </a>
+    <a href="android_launcher.html" class="flex flex-col items-center gap-1 p-2 rounded-2xl hover:bg-white/10 transition text-center">
+      <div class="w-11 h-11 rounded-2xl bg-purple-500/20 border border-purple-400/40 flex items-center justify-center text-xl">📱</div>
+      <span class="text-[10px] font-bold text-purple-100 leading-tight">اللانشر</span>
+    </a>
+    <button type="button" onclick="window.dosProOpenApp('book')" class="flex flex-col items-center gap-1 p-2 rounded-2xl hover:bg-white/10 transition text-center">
+      <div class="w-11 h-11 rounded-2xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-xl">📚</div>
+      <span class="text-[10px] font-bold text-amber-100 leading-tight">كتاب برمجة</span>
+    </button>
+    <button type="button" onclick="window.dosProOpenApp('editor')" class="flex flex-col items-center gap-1 p-2 rounded-2xl hover:bg-white/10 transition text-center">
+      <div class="w-11 h-11 rounded-2xl bg-indigo-500/20 border border-indigo-400/40 flex items-center justify-center text-xl">📝</div>
+      <span class="text-[10px] font-bold text-indigo-100 leading-tight">محرر كود</span>
+    </button>
+    <button type="button" onclick="window.dosProOpenApp('files')" class="flex flex-col items-center gap-1 p-2 rounded-2xl hover:bg-white/10 transition text-center">
+      <div class="w-11 h-11 rounded-2xl bg-orange-500/20 border border-orange-400/40 flex items-center justify-center text-xl">📂</div>
+      <span class="text-[10px] font-bold text-orange-100 leading-tight">الملفات</span>
+    </button>
+    <button type="button" onclick="window.dosProOpenApp('media')" class="flex flex-col items-center gap-1 p-2 rounded-2xl hover:bg-white/10 transition text-center">
+      <div class="w-11 h-11 rounded-2xl bg-cyan-500/20 border border-cyan-400/40 flex items-center justify-center text-xl">🎬</div>
+      <span class="text-[10px] font-bold text-cyan-100 leading-tight">الوسائط</span>
+    </button>
+    <button type="button" onclick="window.dosProOpenApp('alarm')" class="flex flex-col items-center gap-1 p-2 rounded-2xl hover:bg-white/10 transition text-center">
+      <div class="w-11 h-11 rounded-2xl bg-yellow-500/20 border border-yellow-400/40 flex items-center justify-center text-xl">⏰</div>
+      <span class="text-[10px] font-bold text-yellow-100 leading-tight">المنبه</span>
+    </button>
+    <button type="button" onclick="window.dosProOpenApp('calc')" class="flex flex-col items-center gap-1 p-2 rounded-2xl hover:bg-white/10 transition text-center">
+      <div class="w-11 h-11 rounded-2xl bg-teal-500/20 border border-teal-400/40 flex items-center justify-center text-xl">🧮</div>
+      <span class="text-[10px] font-bold text-teal-100 leading-tight">الحاسبة</span>
+    </button>
+    <button type="button" onclick="window.dosProOpenApp('paint')" class="flex flex-col items-center gap-1 p-2 rounded-2xl hover:bg-white/10 transition text-center">
+      <div class="w-11 h-11 rounded-2xl bg-pink-500/20 border border-pink-400/40 flex items-center justify-center text-xl">🎨</div>
+      <span class="text-[10px] font-bold text-pink-100 leading-tight">الرسم</span>
+    </button>
+  </div>
+</div>
+
+<!-- UPGRADED DARK OS AI v3.0 CONTROLS -->
+<script>
+(function() {
+  // Inject v3.0 Mode Toggle + Book Summarizer + Procedural Art Generator inside #dwin-ai
+  const aiWin = document.getElementById('dwin-ai');
+  if (aiWin && !document.getElementById('dos-ai-v3-bar')) {
+    const inner = aiWin.querySelector('.p-3');
+    if (inner) {
+      inner.insertAdjacentHTML('afterbegin', `
+        <div id="dos-ai-v3-bar" class="flex flex-wrap items-center justify-between gap-1 text-[10px] font-bold">
+          <select id="dos-ai-mode" class="bg-zinc-900 border border-emerald-400/35 rounded-lg px-2 py-1 text-emerald-200">
+            <option value="fast">⚡ تفكير سريع (الذاكرة أولاً)</option>
+            <option value="deep" selected>🧠 تفكير عميق (بحث متعدد المصادر)</option>
+          </select>
+          <select id="dos-ai-cat" class="bg-zinc-900 border border-white/15 rounded-lg px-2 py-1 text-zinc-200">
+            <option value="all">كل المصادر</option>
+            <option value="yugioh">🃏 Yu-Gi-Oh / Master Duel</option>
+            <option value="anime">🌸 أنمي (Jikan / MAL)</option>
+            <option value="code">💻 برمجة (StackOverflow/GitHub)</option>
+            <option value="wiki">🌐 ويكيبيديا + DuckDuckGo</option>
+          </select>
+          <label class="px-2 py-1 rounded-lg bg-amber-500/20 border border-amber-400/35 text-amber-100 cursor-pointer">
+            📖 لخّص كتاب
+            <input type="file" accept=".txt,.md,.html,.json,.csv" class="hidden" onchange="window.dosAiSummarizeBook(event)">
+          </label>
+          <button type="button" onclick="window.dosAiGenerateArt()" class="px-2 py-1 rounded-lg bg-pink-500/20 border border-pink-400/35 text-pink-100">🎨 ارسم صورة</button>
+        </div>
+        <div id="dos-ai-art-box" class="hidden text-center space-y-1">
+          <canvas id="dos-ai-art-cv" width="420" height="200" class="w-full rounded-xl border border-white/15"></canvas>
+          <a id="dos-ai-art-dl" href="#" download="dark_os_ai_art.png" class="inline-block text-[10px] text-emerald-300 underline">⬇ تحميل الصورة</a>
+        </div>
+      `);
+    }
+  }
+
+  const AI_KEY = 'dark_os_ai_kb_v1';
+  function getKb() { try { return JSON.parse(localStorage.getItem(AI_KEY) || '[]') || []; } catch (e) { return []; } }
+  function saveKb(kb) { try { localStorage.setItem(AI_KEY, JSON.stringify(kb.slice(0, 500))); } catch (e) {} }
+  function pushLog(who, html) {
+    const log = document.getElementById('dos-ai-log'); if (!log) return;
+    const d = document.createElement('div');
+    d.className = who === 'me'
+      ? 'text-right text-sky-200'
+      : 'text-right text-emerald-100 bg-emerald-500/10 border border-emerald-400/20 rounded-xl p-2 space-y-1';
+    d.innerHTML = (who === 'me' ? '<b>أنت:</b> ' : '<b>Dark OS AI:</b> ') + html;
+    log.appendChild(d); log.scrollTop = log.scrollHeight;
+  }
+
+  window.dosAiSummarizeBook = async function(ev) {
+    const f = ev.target.files && ev.target.files[0]; ev.target.value = ''; if (!f) return;
+    const raw = (await f.text()).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    const sents = raw.split(/[.!؟\n]+/).map(x => x.trim()).filter(x => x.length > 25);
+    const summary = sents.slice(0, 5).join(' • ').slice(0, 550) || raw.slice(0, 350);
+    const kb = getKb();
+    kb.unshift({ q: f.name.toLowerCase(), a: summary, cat: 'book', ts: Date.now() });
+    saveKb(kb);
+    pushLog('ai', `📖 قرأت ولخّصت <b>${f.name}</b> (${raw.length.toLocaleString()} حرف) وحفظته في ذاكرتي:<br>${summary}`);
+  };
+
+  window.dosAiGenerateArt = function() {
+    const box = document.getElementById('dos-ai-art-box');
+    const cv = document.getElementById('dos-ai-art-cv');
+    const dl = document.getElementById('dos-ai-art-dl');
+    if (!box || !cv) return;
+    const promptTxt = (document.getElementById('dos-ai-inp').value || 'ABYSS VOID').trim();
+    const ctx = cv.getContext('2d');
+    const h1 = Math.floor(Math.random() * 360), h2 = (h1 + 85) % 360;
+    const g = ctx.createLinearGradient(0, 0, cv.width, cv.height);
+    g.addColorStop(0, `hsl(${h1},75%,14%)`); g.addColorStop(1, `hsl(${h2},85%,24%)`);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, cv.width, cv.height);
+    for (let i = 0; i < 16; i++) {
+      ctx.beginPath();
+      ctx.arc(Math.random()*cv.width, Math.random()*cv.height, 14 + Math.random()*60, 0, Math.PI*2);
+      ctx.fillStyle = `hsla(${(h1+i*22)%360},90%,60%,0.18)`;
+      ctx.fill();
+    }
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 26px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(promptTxt.slice(0, 28), cv.width/2, cv.height/2 + 8);
+    dl.href = cv.toDataURL('image/png');
+    box.classList.remove('hidden');
+    pushLog('ai', '🎨 عملتلك تصميم فني محلي على Canvas — تقدر تحمّله فوراً! (توليد صور AI واقعية بالكامل بيحتاج سيرفر GPU خارجي.)');
+  };
+
+  // Multi-source smart AI override
+  window.dosAskAi = async function() {
+    const inp = document.getElementById('dos-ai-inp');
+    const q = (inp.value || '').trim(); if (!q) return;
+    inp.value = '';
+    pushLog('me', q.replace(/[<>]/g, ''));
+
+    // Self-teach command
+    if (/^learn:/i.test(q) && q.includes('=>')) {
+      const [kq, ka] = q.replace(/^learn:/i, '').split('=>').map(s => s.trim());
+      if (kq && ka) {
+        const kb = getKb(); kb.unshift({ q: kq.toLowerCase(), a: ka, cat: 'user', ts: Date.now() }); saveKb(kb);
+        pushLog('ai', `✓ تمام يا صديقي! حفظت القاعدة <b>"${kq}"</b> في ذاكرتي للأبد (${kb.length} معلومة محفوظة).`);
+      }
+      return;
+    }
+
+    const mode = (document.getElementById('dos-ai-mode') || {}).value || 'deep';
+    const cat = (document.getElementById('dos-ai-cat') || {}).value || 'all';
+    const low = q.toLowerCase();
+    const kb = getKb();
+
+    // 1. Instant local KB recall
+    const localHit = kb.find(k => k.q && (low.includes(k.q) || k.q.includes(low)));
+    if (localHit && mode === 'fast') {
+      pushLog('ai', `${localHit.a}<div class="text-[9px] text-emerald-300 mt-1">⚡ من الذاكرة المحلية [${localHit.cat || 'عام'}]</div>`);
+      return;
+    }
+    if (localHit) {
+      pushLog('ai', `${localHit.a}<div class="text-[9px] text-emerald-300 mt-1">💾 استرجاع فوري من الذاكرة [${localHit.cat || 'عام'}]</div>`);
+    }
+
+    if (!navigator.onLine) {
+      if (!localHit) pushLog('ai', 'أنت أوفلاين حالياً ومش لاقي القاعدة دي — علّمني بكتابة: <code>learn: ' + q + ' => الإجابة</code>');
+      return;
+    }
+
+    // 2. Parallel Multi-Source Online Research (YGOPRODeck + StackExchange + DuckDuckGo + Wikipedia)
+    const tasks = [];
+    if (cat === 'all' || cat === 'yugioh') {
+      tasks.push(
+        fetch(`https://db.ygoprodeck.com/api/v7/cardinfo.php?fname=${encodeURIComponent(q)}&num=1&offset=0`)
+          .then(r => r.ok ? r.json() : null)
+          .then(j => {
+            const c = j && j.data && j.data[0];
+            if (!c) return null;
+            return { src: 'YGOPRODeck (Yu-Gi-Oh!)', cat: 'yugioh', txt: `🃏 <b>${c.name}</b> (${c.type})<br>${(c.desc || '').slice(0, 260)}${c.atk !== undefined ? `<br>ATK ${c.atk} / DEF ${c.def ?? '-'}` : ''}` };
+          }).catch(() => null)
+      );
+    }
+    if (cat === 'all' || cat === 'code') {
+      tasks.push(
+        fetch(`https://api.stackexchange.com/2.3/search/advanced?order=desc&sort=relevance&q=${encodeURIComponent(q)}&site=stackoverflow&pagesize=2`)
+          .then(r => r.ok ? r.json() : null)
+          .then(j => {
+            const it = j && j.items && j.items[0];
+            if (!it) return null;
+            return { src: 'StackOverflow', cat: 'code', txt: `💻 <b>${it.title}</b> (${it.answer_count || 0} إجابة) — <a href="${it.link}" target="_blank" class="text-sky-300 underline">فتح الحل</a>` };
+          }).catch(() => null)
+      );
+    }
+    if (cat === 'all' || cat === 'wiki') {
+      tasks.push(
+        fetch(`https://api.duckduckgo.com/?q=${encodeURIComponent(q)}&format=json&no_html=1&skip_disambig=1`)
+          .then(r => r.ok ? r.json() : null)
+          .then(j => {
+            if (!j || !j.AbstractText) return null;
+            return { src: 'DuckDuckGo', cat: 'general', txt: j.AbstractText.slice(0, 320) };
+          }).catch(() => null)
+      );
+      tasks.push(
+        fetch(`https://ar.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(q)}`)
+          .then(r => r.ok ? r.json() : null)
+          .then(j => j && j.extract ? { src: 'ويكيبيديا عربي', cat: 'general', txt: j.extract.slice(0, 320) } : null)
+          .catch(() => null)
+      );
+    }
+
+    const hits = (await Promise.all(tasks)).filter(Boolean);
+    if (hits.length) {
+      hits.forEach(h => {
+        pushLog('ai', `${h.txt}<div class="text-[9px] text-amber-300 mt-1">🌐 المصدر: ${h.src} — تم الحفظ للتعلّم</div>`);
+      });
+      kb.unshift({ q: low, a: hits[0].txt.replace(/<[^>]+>/g, ' '), cat: hits[0].cat, ts: Date.now() });
+      saveKb(kb);
+    } else if (!localHit) {
+      pushLog('ai', 'ملقتش نتيجة مباشرة من المصادر دي — تقدر تغيّر صيغة السؤال أو تعلّمني بـ: <code>learn: ' + q + ' => الإجابة</code>');
+    }
+  };
+})();
+</script>
+<!-- dos-v99-installed -->
+<script>
+(function() {
+  // 1. Apply the user's stunning DARK OS eclipse wallpaper by default if none custom is set
+  try {
+    const existing = localStorage.getItem('dark_os_custom_bg_v1');
+    if (!existing || existing.includes('radial-gradient')) {
+      document.body.style.background = '#050608 url("./backgrounds/dark_os_bg.webp") center/cover no-repeat fixed';
+    }
+  } catch (e) {}
+
+  // 2. Android <-> Windows Launcher Layout Mode Toggle
+  window.setDosLayoutMode = function(mode) {
+    const ov = document.getElementById('dos-desktop-icons-overlay');
+    const bA = document.getElementById('dos-lm-android'), bW = document.getElementById('dos-lm-windows');
+    if (!ov) return;
+    ov.classList.toggle('mode-android', mode !== 'windows');
+    ov.classList.toggle('mode-windows', mode === 'windows');
+    if (bA) bA.className = 'px-2.5 py-1 rounded-full ' + (mode !== 'windows' ? 'bg-emerald-600 text-white' : 'text-zinc-300 hover:text-white');
+    if (bW) bW.className = 'px-2.5 py-1 rounded-full ' + (mode === 'windows' ? 'bg-sky-600 text-white' : 'text-zinc-300 hover:text-white');
+    try { localStorage.setItem('dark_os_layout_mode_v1', mode); } catch (e) {}
+  };
+  try {
+    const lm = localStorage.getItem('dark_os_layout_mode_v1');
+    if (lm) window.setDosLayoutMode(lm);
+  } catch (e) {}
+
+  // 3. Seed Dark OS AI with real Yu-Gi-Oh! Master Duel / TCG rules + general knowledge
+  const AI_KEY = 'dark_os_ai_kb_v1';
+  const YGO_AND_CORE_RULES = [
+    { q: 'سلسلة', a: 'قواعد الـ Chain (السلسلة): التأثيرات تُحل بالعكس من الأخير للأول (LIFO). Spell Speed 1 = Normal/Ignition/Trigger، Spell Speed 2 = Quick-Play/Trap/Quick Effect، Spell Speed 3 = Counter Trap فقط!', cat: 'yugioh' },
+    { q: 'chain', a: 'Chain Resolution (LIFO): Last card activated resolves first. Only Spell Speed 3 (Counter Traps) can respond to Spell Speed 3!', cat: 'yugioh' },
+    { q: 'spell speed', a: 'سرعة السحر (Spell Speed): 1 (عادي/ميداني/تجهيز)، 2 (سريع Quick-Play / فخاخ عادية / Quick Effect)، 3 (Counter Trap زي Solemn Judgment).', cat: 'yugioh' },
+    { q: 'missing the timing', a: 'ضياع التوقيت (Missing the Timing): لو الكارت مكتوب عليه "When... you can" لازم آخر حدث يكون هو الشرط. لو مكتوب "If... you can" مستحيل يضيع توقيته!', cat: 'yugioh' },
+    { q: 'ash blossom', a: 'Ash Blossom & Joyous Spring: تلغي أي تأثير يضيف كارت من الـ Deck للإيد، أو يبعت من الـ Deck للمقبرة، أو يعمل Special Summon من الـ Deck (مرة في الدور).', cat: 'yugioh' },
+    { q: 'maxx c', a: 'Maxx "C": كارت Quick Effect بترمي من إيدك، يخليك تسحب كارت كل مرة الخصم يعمل Special Summon في الدور ده!', cat: 'yugioh' },
+    { q: 'called by', a: 'Called by the Grave: يعمل Banish لوحش من مقبرة الخصم ويلغي تأثيرات كل نسخ الوحش ده في الملعب والإيد والمقبرة لنهاية الدور الجاي.', cat: 'yugioh' },
+    { q: 'synchro', a: 'Synchro Summon: بتبعت وحش Tuner + واحد أو أكتر Non-Tuner مجموع ليفلاتهم بالظبط يساوي ليفل وحش الـ Synchro.', cat: 'yugioh' },
+    { q: 'xyz', a: 'Xyz Summon: بتحط وحشين أو أكتر من نفس الليفل فوق بعض (Overlay) وتستدعي وحش Rank يساوي نفس الليفل.', cat: 'yugioh' },
+    { q: 'link', a: 'Link Summon: بتبعت وحوش تحقق شروط الكارت والـ Link Rating بتاعها. أسهم الـ Link بتحدد أماكن الـ Extra Deck.', cat: 'yugioh' },
+    { q: 'fusion', a: 'Fusion Summon: عادةً بكارت Polymerization أو تأثير دمج يجمع المواد المذكورة على وحش الـ Fusion.', cat: 'yugioh' },
+    { q: 'pendulum', a: 'Pendulum Summon: بتحط كارتين Pendulum في الـ Scales (مثلاً 1 و8)، ومرة في الدور تستدعي أي وحوش ليفلها بين الرقمين (2 إلى 7).', cat: 'yugioh' },
+    { q: 'ناروتو', a: 'Naruto: أنمي شونين أسطوري عن ناروتو أوزوماكي وحلمه يبقى الهوكاجي. أهم المواسم: Naruto الكلاسيكي (220 حلقة) وNaruto Shippuden (500 حلقة).', cat: 'anime' },
+    { q: 'ون بيس', a: 'One Piece: رحلة مونكي دي لوفي وطاقم قبعة القش للبحث عن كنز الون بيس وإيجاد ملك القراصنة.', cat: 'anime' }
+  ];
+  try {
+    const cur = JSON.parse(localStorage.getItem(AI_KEY) || '[]') || [];
+    const seen = new Set(cur.map(x => x.q));
+    YGO_AND_CORE_RULES.forEach(r => { if (!seen.has(r.q)) cur.push(r); });
+    localStorage.setItem(AI_KEY, JSON.stringify(cur.slice(0, 600)));
+  } catch (e) {}
+
+  // 4. Add Pinterest Search shortcut button inside Dark OS AI bar
+  const aiBar = document.getElementById('dos-ai-v3-bar');
+  if (aiBar && !document.getElementById('dos-ai-pin-btn')) {
+    aiBar.insertAdjacentHTML('beforeend', `<button type="button" id="dos-ai-pin-btn" onclick="window.openPinterestSearch()" class="px-2 py-1 rounded-lg bg-rose-600/25 border border-rose-400/40 text-rose-100">📌 صور Pinterest</button>`);
+  }
+  window.openPinterestSearch = function() {
+    const q = (document.getElementById('dos-ai-inp').value || 'dark anime wallpaper').trim();
+    window.open('https://www.pinterest.com/search/pins/?q=' + encodeURIComponent(q), '_blank', 'noopener');
+  };
+
+  // 5. Enhance dosAskAi with live Jikan (Anime) API + Yu-Gi-Oh! card ARTWORK!
+  const _prevAsk = window.dosAskAi;
+  window.dosAskAi = async function() {
+    const inp = document.getElementById('dos-ai-inp');
+    const q = (inp.value || '').trim();
+    const cat = (document.getElementById('dos-ai-cat') || {}).value || 'all';
+    if (!q || /^learn:/i.test(q)) return _prevAsk();
+
+    const log = document.getElementById('dos-ai-log');
+    const addCard = (html) => {
+      if (!log) return;
+      const d = document.createElement('div');
+      d.className = 'text-right text-emerald-100 bg-emerald-500/10 border border-emerald-400/20 rounded-xl p-2 space-y-1';
+      d.innerHTML = '<b>Dark OS AI:</b> ' + html;
+      log.appendChild(d); log.scrollTop = log.scrollHeight;
+    };
+
+    if (navigator.onLine && (cat === 'anime' || cat === 'all')) {
+      try {
+        const jr = await fetch(`https://api.jikan.moe/v4/anime?q=${encodeURIComponent(q)}&limit=1`);
+        if (jr.ok) {
+          const jj = await jr.json();
+          const a = jj && jj.data && jj.data[0];
+          if (a) {
+            const img = a.images && a.images.jpg && a.images.jpg.image_url ? `<img src="${a.images.jpg.image_url}" class="w-20 rounded-lg border border-white/15 mb-1">` : '';
+            addCard(`${img}<div>🌸 <b>${a.title}</b> (${a.episodes || '?'} حلقة • تقييم ${a.score || '?'}/10)<br><span class="text-[10px] text-zinc-200">${(a.synopsis || '').slice(0, 260)}...</span></div><div class="text-[9px] text-amber-300">المصدر: MyAnimeList / Jikan</div>`);
+          }
+        }
+      } catch (e) {}
+    }
+
+    if (navigator.onLine && (cat === 'yugioh')) {
+      try {
+        const yr = await fetch(`https://db.ygoprodeck.com/api/v7/cardinfo.php?fname=${encodeURIComponent(q)}&num=1&offset=0`);
+        if (yr.ok) {
+          const yj = await yr.json();
+          const c = yj && yj.data && yj.data[0];
+          if (c) {
+            const ci = c.card_images && c.card_images[0] && c.card_images[0].image_url_small ? `<img src="${c.card_images[0].image_url_small}" class="w-24 rounded-lg border border-amber-400/35 mb-1">` : '';
+            addCard(`${ci}<div>🃏 <b>${c.name}</b> — ${c.type}<br>${(c.desc || '').slice(0, 320)}${c.atk !== undefined ? `<br><b>ATK ${c.atk} / DEF ${c.def ?? '-'}</b>` : ''}</div>`);
+            inp.value = '';
+            return;
+          }
+        }
+      } catch (e) {}
+    }
+    return _prevAsk();
+  };
+})();
+</script>
+<!-- dos-v10-ai-turbo -->
+<script>
+(function() {
+  const AI_KEY = 'dark_os_ai_kb_v1';
+
+  // 1. Real Arabic/English Typo & Spelling Normalizer
+  const TYPO_MAP = {
+    'يوغى': 'يوغي', 'يوغيو': 'يوغي', 'يوقي': 'يوغي', 'yugio': 'yugioh', 'yugi': 'yugioh', 'yogi': 'yugioh',
+    'انمى': 'انمي', 'انيمي': 'انمي', 'أنيمي': 'انمي', 'anmie': 'anime',
+    'بايثن': 'بايثون', 'باثون': 'بايثون', 'pyton': 'python', 'pyhton': 'python',
+    'جافاسكربت': 'javascript', 'جافا سكربت': 'javascript', 'javascrpt': 'javascript', 'js': 'javascript',
+    'لينوكس': 'linux', 'لينكس': 'linux',
+    'اتش تي ام ال': 'html', 'سي اس اس': 'css',
+    'ماستردويل': 'master duel', 'ماستر دول': 'master duel',
+    'ناروطو': 'ناروتو', 'ونبيس': 'ون بيس', 'بليتس': 'بليتش', 'دراغونبول': 'dragon ball'
+  };
+
+  window.dosNormalizeQuery = function(raw) {
+    let s = String(raw || '').trim().toLowerCase();
+    // Remove Arabic diacritics (tashkeel) and collapse repeated letters (3+ -> 1)
+    s = s.replace(/[\u064B-\u0652]/g, '').replace(/(.)\1{2,}/g, '$1');
+    // Normalize Arabic alef/yaa/taa-marbuta
+    s = s.replace(/[إأآا]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
+    Object.entries(TYPO_MAP).forEach(([bad, good]) => {
+      if (s.includes(bad)) s = s.replaceAll(bad, good);
+    });
+    return s.replace(/\s+/g, ' ').trim();
+  };
+
+  function getKb() { try { return JSON.parse(localStorage.getItem(AI_KEY) || '[]') || []; } catch (e) { return []; } }
+  function saveKb(kb) { try { localStorage.setItem(AI_KEY, JSON.stringify(kb.slice(0, 800))); } catch (e) {} }
+
+  function scoreMatch(normQ, itemQ) {
+    const nq = window.dosNormalizeQuery(normQ);
+    const iq = window.dosNormalizeQuery(itemQ);
+    if (!nq || !iq) return 0;
+    if (nq === iq) return 100;
+    if (nq.includes(iq) || iq.includes(nq)) return 80;
+    const words = nq.split(' ').filter(w => w.length > 1);
+    let hits = 0;
+    words.forEach(w => { if (iq.includes(w)) hits++; });
+    return words.length ? Math.round((hits / words.length) * 70) : 0;
+  }
+
+  // 2. Inject "Auto-Learn from Internet" button + Live Progress inside #dwin-ai
+  const aiBar = document.getElementById('dos-ai-v3-bar');
+  if (aiBar && !document.getElementById('dos-ai-autolearn-btn')) {
+    aiBar.insertAdjacentHTML('beforeend', `
+      <button type="button" id="dos-ai-autolearn-btn" onclick="window.dosAiBatchLearnFromNet()" class="px-2.5 py-1 rounded-lg bg-gradient-to-r from-emerald-600 to-sky-600 hover:from-emerald-500 hover:to-sky-500 text-white font-extrabold">🧠 تعلّم تلقائي من النت</button>
+    `);
+    const inner = aiBar.parentElement;
+    if (inner) {
+      inner.insertAdjacentHTML('afterbegin', `
+        <div id="dos-ai-learn-prog-wrap" class="hidden space-y-1 text-[10px]">
+          <div class="w-full h-2 rounded-full bg-white/10 overflow-hidden"><div id="dos-ai-learn-bar" class="h-full bg-gradient-to-r from-emerald-400 to-sky-400 transition-all" style="width:0%"></div></div>
+          <div id="dos-ai-learn-status" class="text-emerald-200 font-bold text-center">جاري التعلّم...</div>
+        </div>
+      `);
+    }
+  }
+
+  function pushAi(html) {
+    const log = document.getElementById('dos-ai-log'); if (!log) return;
+    const d = document.createElement('div');
+    d.className = 'text-right text-emerald-100 bg-emerald-500/10 border border-emerald-400/20 rounded-xl p-2 space-y-1';
+    d.innerHTML = '<b>Dark OS AI:</b> ' + html;
+    log.appendChild(d); log.scrollTop = log.scrollHeight;
+  }
+
+  // Real Multi-Topic Batch Internet Learner (ONLY runs when user clicks the button!)
+  window.dosAiBatchLearnFromNet = async function() {
+    if (!navigator.onLine) {
+      pushAi('أنت أوفلاين حالياً — افتح النت واضغط تاني عشان أسحب معلومات جديدة.');
+      return;
+    }
+    const wrap = document.getElementById('dos-ai-learn-prog-wrap');
+    const bar = document.getElementById('dos-ai-learn-bar');
+    const st = document.getElementById('dos-ai-learn-status');
+    if (wrap) wrap.classList.remove('hidden');
+
+    const topics = [
+      { lang: 'ar', q: 'برمجة', cat: 'code' },
+      { lang: 'ar', q: 'بايثون', cat: 'code' },
+      { lang: 'ar', q: 'جافاسكريبت', cat: 'code' },
+      { lang: 'ar', q: 'لينكس', cat: 'code' },
+      { lang: 'ar', q: 'ذكاء اصطناعي', cat: 'general' },
+      { lang: 'ar', q: 'أنمي', cat: 'anime' },
+      { lang: 'ar', q: 'يوغي يو', cat: 'yugioh' },
+      { lang: 'en', q: 'Algorithm', cat: 'code' },
+      { lang: 'en', q: 'Cybersecurity', cat: 'code' },
+      { lang: 'en', q: 'Solar System', cat: 'general' }
+    ];
+
+    const total = topics.length + 2; // + Jikan top anime + YGOPRODeck cards
+    let done = 0, added = 0;
+    const kb = getKb();
+    const seen = new Set(kb.map(x => window.dosNormalizeQuery(x.q)));
+    const tick = (msg) => {
+      done++;
+      if (bar) bar.style.width = Math.round((done / total) * 100) + '%';
+      if (st) st.textContent = `${msg} (${done}/${total})`;
+    };
+
+    // Wikipedia summaries
+    for (const t of topics) {
+      try {
+        const r = await fetch(`https://${t.lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(t.q)}`);
+        if (r.ok) {
+          const j = await r.json();
+          const nq = window.dosNormalizeQuery(t.q);
+          if (j && j.extract && !seen.has(nq)) {
+            kb.unshift({ q: nq, a: j.extract.slice(0, 360), img: (j.thumbnail && j.thumbnail.source) || '', cat: t.cat, ts: Date.now() });
+            seen.add(nq); added++;
+          }
+        }
+      } catch (e) {}
+      tick(`تعلّمت: ${t.q}`);
+    }
+
+    // Jikan Top Anime (titles + posters)
+    try {
+      const r = await fetch('https://api.jikan.moe/v4/top/anime?limit=6');
+      if (r.ok) {
+        const j = await r.json();
+        (j.data || []).forEach(a => {
+          const nq = window.dosNormalizeQuery(a.title);
+          if (!seen.has(nq)) {
+            kb.unshift({
+              q: nq,
+              a: `🌸 ${a.title} (${a.episodes || '?'} حلقة • تقييم ${a.score || '?'}/10): ${(a.synopsis || '').slice(0, 200)}`,
+              img: (a.images && a.images.jpg && a.images.jpg.image_url) || '',
+              cat: 'anime',
+              ts: Date.now()
+            });
+            seen.add(nq); added++;
+          }
+        });
+      }
+    } catch (e) {}
+    tick('حفظت أفضل الأنميات وصورها');
+
+    // YGOPRODeck Iconic Cards
+    try {
+      const r = await fetch('https://db.ygoprodeck.com/api/v7/cardinfo.php?name=Dark%20Magician|Blue-Eyes%20White%20Dragon|Ash%20Blossom%20%26%20Joyous%20Spring');
+      if (r.ok) {
+        const j = await r.json();
+        (j.data || []).forEach(c => {
+          const nq = window.dosNormalizeQuery(c.name);
+          if (!seen.has(nq)) {
+            kb.unshift({
+              q: nq,
+              a: `🃏 ${c.name} (${c.type}): ${(c.desc || '').slice(0, 240)}`,
+              img: (c.card_images && c.card_images[0] && c.card_images[0].image_url_small) || '',
+              cat: 'yugioh',
+              ts: Date.now()
+            });
+            seen.add(nq); added++;
+          }
+        });
+      }
+    } catch (e) {}
+    tick('حفظت أشهر بطاقات يوغي وصورها');
+
+    saveKb(kb);
+    if (st) st.textContent = `✓ انتهى التعلّم! أضفت ${added} معلومة وصورة جديدة (الإجمالي: ${kb.length} معلومة محفوظة أوفلاين).`;
+    pushAi(`🧠 خلّصت جولة التعلّم السريع من النت! حفظت <b>${added}</b> معلومة جديدة مع الصور في ذاكرتي المحلية — دلوقتي أقدر أجاوبك عليها فوراً حتى من غير نت! (إجمالي ذاكرتي: <b>${kb.length}</b> معلومة).`);
+  };
+
+  // 3. Wrap dosAskAi with Spell/Typo Correction + Fuzzy Scoring + Thumbnail Display
+  const _prevAsk = window.dosAskAi;
+  window.dosAskAi = async function() {
+    const inp = document.getElementById('dos-ai-inp');
+    const raw = (inp.value || '').trim();
+    if (!raw || /^learn:/i.test(raw)) return _prevAsk();
+
+    const norm = window.dosNormalizeQuery(raw);
+    if (norm && norm !== raw.toLowerCase()) {
+      pushAi(`<span class="text-[10px] text-amber-300">✍️ فهمت إنك تقصد: <b>${norm}</b></span>`);
+      inp.value = norm;
+    }
+
+    // Fast fuzzy check across learned KB including saved thumbnails!
+    const kb = getKb();
+    let best = null, bestScore = 0;
+    kb.forEach(item => {
+      const sc = scoreMatch(norm, item.q);
+      if (sc > bestScore) { bestScore = sc; best = item; }
+    });
+    if (best && bestScore >= 70 && ((document.getElementById('dos-ai-mode') || {}).value === 'fast')) {
+      const imgHtml = best.img ? `<img src="${best.img}" class="w-20 rounded-lg border border-white/15 mb-1">` : '';
+      inp.value = '';
+      pushAi(`${imgHtml}<div>${best.a}</div><div class="text-[9px] text-emerald-300">⚡ مطابقة ذكية (${bestScore}%) من الذاكرة المحلية [${best.cat || 'عام'}]</div>`);
+      return;
+    }
+    return _prevAsk();
+  };
+})();
+</script>
+</body>
+</html>
